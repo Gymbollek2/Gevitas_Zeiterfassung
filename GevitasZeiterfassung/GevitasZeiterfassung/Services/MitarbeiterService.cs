@@ -90,10 +90,7 @@ public class MitarbeiterService(ApplicationDbContext db, Uhr uhr, UserService us
         var startpasswort = bisher is null ? users.SetInitialPassword(person) : null;
         await db.SaveChangesAsync();
 
-        if (bisher is null)
-        {
-            benachrichtigungen.KontoAngelegt(person);
-        }
+        var perMail = startpasswort is not null && benachrichtigungen.KontoAngelegt(person, startpasswort);
 
         if (person.VorgesetzterId is { } neueFuehrungskraft && neueFuehrungskraft != alteFuehrungskraft)
         {
@@ -130,7 +127,7 @@ public class MitarbeiterService(ApplicationDbContext db, Uhr uhr, UserService us
         await benachrichtigungen.SpeichernAsync();
         var weitergeleitet = await antraege.GenehmigerAktualisierenAsync(person.Id);
         return (Ergebnis.Ok(bisher is null
-            ? $"{person.VollerName} ist angelegt."
+            ? $"{person.VollerName} ist angelegt.{(perMail ? $" Die Zugangsdaten gehen per E-Mail an {person.Email}." : "")}"
             : $"{person.VollerName} ist gespeichert.{(weitergeleitet == 0 ? "" : " Offene Anträge wurden weitergeleitet.")}"), startpasswort);
     }
 

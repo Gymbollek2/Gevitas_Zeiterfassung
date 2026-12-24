@@ -38,17 +38,19 @@ public class BenachrichtigungsService(ApplicationDbContext db, EmailQueue queue,
         Mail(person, mail, link, knopf);
     }
 
-    public void KontoAngelegt(Mitarbeiter person) => Mail(person, new Mailinhalt($"Willkommen, {person.Vorname}!",
+    /// <returns>Ob die Mail mit den Zugangsdaten rausgeht. Ohne E-Mail-Adresse oder Versand muss die Personalabteilung sie weitergeben.</returns>
+    public bool KontoAngelegt(Mitarbeiter person, string startpasswort) => Mail(person, new Mailinhalt($"Willkommen, {person.Vorname}!",
         "schön, dass du da bist! In der Gevitas Zeiterfassung stempelst du, planst deinen Urlaub und siehst jederzeit deine Konten. So geht es los:")
     {
         Betreff = "Dein Zugang zur Gevitas Zeiterfassung",
         Rubrik = "Dein Zugang",
+        Angaben = [("Personalnummer", person.Personalnummer), ("Startpasswort", startpasswort)],
         Schritte =
         [
-            "Dein Startpasswort bekommst du persönlich von der Personalabteilung.",
-            $"Melde dich damit an. Als Benutzername gilt deine Personalnummer {person.Personalnummer} oder diese E-Mail-Adresse.",
-            "Leg ein eigenes Passwort fest. Fertig!"
-        ]
+            "Melde dich mit deiner Personalnummer oder dieser E-Mail-Adresse und dem Startpasswort an.",
+            "Leg gleich ein eigenes Passwort fest. Fertig!"
+        ],
+        Hinweis = "Behalte diese Mail für dich. Das Startpasswort gilt nur, bis du ein eigenes festgelegt hast."
     }, "/", "Jetzt anmelden");
 
     /// <param name="zurueckgesetzt">Die Personalabteilung hat ein neues Startpasswort vergeben.</param>
@@ -112,11 +114,11 @@ public class BenachrichtigungsService(ApplicationDbContext db, EmailQueue queue,
         db.Benachrichtigungen.Where(b => b.MitarbeiterId == mitarbeiterId && !b.Gelesen)
             .ExecuteUpdateAsync(s => s.SetProperty(b => b.Gelesen, true));
 
-    private void Mail(Mitarbeiter person, Mailinhalt inhalt, string? link, string knopf = "")
+    private bool Mail(Mitarbeiter person, Mailinhalt inhalt, string? link, string knopf = "")
     {
         if (string.IsNullOrEmpty(person.Email))
         {
-            return;
+            return false;
         }
 
         var basis = (options.Value.AppUrl ?? "").TrimEnd('/');
@@ -125,5 +127,6 @@ public class BenachrichtigungsService(ApplicationDbContext db, EmailQueue queue,
             Anrede = person.Vorname,
             Knopf = link is null || basis.Length == 0 ? null : (knopf, basis + link)
         }));
+        return queue.IstEingerichtet;
     }
 }

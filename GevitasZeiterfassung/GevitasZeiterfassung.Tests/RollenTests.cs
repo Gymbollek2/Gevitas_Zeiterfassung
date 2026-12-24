@@ -100,6 +100,7 @@ public class RollenTests : AppTests
         var liste = (await hr.PostAsync(Bearbeiten, Bearbeiten, Eingabe("77", vorgesetzter: chef))).Html;
         var startpasswort = Regex.Match(liste, "Startpasswort: (\\w{12})").Groups[1].Value;
         Assert.NotEmpty(startpasswort);
+        Assert.Contains("Die Zugangsdaten gehen per E-Mail an nina@example.com.", liste);
         Assert.Contains("schon vergeben", (await hr.PostAsync(Bearbeiten, Bearbeiten, Eingabe("77"))).Html);
         Assert.Contains("E-Mail-Adresse gehört schon jemand anderem", (await hr.PostAsync(Bearbeiten, Bearbeiten, Eingabe("78"))).Html);
 
@@ -117,7 +118,22 @@ public class RollenTests : AppTests
 
         await WaitForMailsAsync(3);
         Assert.Equal(["Dein Passwort ist geändert", "Dein Zugang zur Gevitas Zeiterfassung", "Neu in deinem Team: Nina Neu"], App.Emails.Gesendet.Select(m => m.Betreff).Order());
-        Assert.DoesNotContain(App.Emails.Gesendet, m => m.Text.Contains(startpasswort) || m.Html.Contains(startpasswort));
+        var zugang = Assert.Single(App.Emails.Gesendet, m => m.Text.Contains(startpasswort) || m.Html.Contains(startpasswort));
+        Assert.Equal(("nina@example.com", "Dein Zugang zur Gevitas Zeiterfassung"), (zugang.An, zugang.Betreff));
+        Assert.Contains(startpasswort, zugang.Text);
+        Assert.Contains(startpasswort, zugang.Html);
+    }
+
+    [Fact]
+    public async Task Ohne_Mailadresse_steht_das_Startpasswort_nur_auf_der_Seite()
+    {
+        await App.AddUserAsync("hr", Rolle.Personal);
+        var eingabe = Eingabe("79");
+        eingabe["Eingabe.Email"] = "";
+        var liste = (await (await App.LoginAsync("hr")).PostAsync(Bearbeiten, Bearbeiten, eingabe)).Html;
+        Assert.Matches("Startpasswort: \\w{12}", liste);
+        Assert.DoesNotContain("per E-Mail", liste);
+        Assert.Empty(App.Emails.Gesendet);
     }
 
     [Fact]
