@@ -214,6 +214,109 @@ public abstract class NotbetriebTests(ITestserver server)
         }
     }
 
+    /// <summary>In Azure läuft beim Hochladen die alte Version noch kurz neben der neuen, beide mit derselben SQLite-Datei.</summary>
+    [SkippableFact]
+    public async Task Neue_Version_startet_waehrend_die_alte_noch_laeuft()
+    {
+        var sqlite = Path.Combine(Path.GetTempPath(), $"gevitas-test-{Guid.NewGuid():N}.db");
+        using var neu = Starten(sqlite);
+        using (var alt = Starten(sqlite, behalten: true))
+        {
+            await alt.AddUserAsync("alt");
+            await GleichAsync(alt);
+            var vorher = await SchemaAsync(alt);
+
+            await neu.AddUserAsync("neu");
+            await alt.AddUserAsync("alt2");
+            await GleichAsync(neu);
+            await GleichAsync(alt);
+
+            // Der Start hat an der Datei nichts umgebaut, was die alte Version noch braucht.
+            Assert.Equal(vorher, await SchemaAsync(alt));
+        }
+
+        await neu.AddUserAsync("danach");
+        await GleichAsync(neu);
+        Assert.Equal(["alt", "alt2", "danach", "neu"], await neu.WithDbAsync(db => db.Mitarbeiter.Select(m => m.Personalnummer).Order().ToListAsync()));
+
+        static async Task<int> SchemaAsync(TestApp app)
+        {
+            await using var kopie = Kopie(app);
+            return await kopie.Database.SqlQueryRaw<int>("SELECT schema_version AS Value FROM pragma_schema_version").SingleAsync();
+        }
+    }
+
+    [SkippableFact]
+    public async Task Gestoerte_SQLite_Datei_haelt_den_Start_nicht_auf_und_die_Kopie_folgt_spaeter()
+    {
+        var sqlite = Path.Combine(Path.GetTempPath(), $"gevitas-test-{Guid.NewGuid():N}.db");
+        using (var app = Starten(sqlite, behalten: true))
+        {
+            await app.AddUserAsync("vorher");
+            await GleichAsync(app);
+        }
+
+        // Ein Ordner an der Stelle der Journaldatei: SQLite kann nicht arbeiten, wie bei einem Schreibfehler auf dem Netzlaufwerk.
+        Directory.CreateDirectory(sqlite + "-journal");
+        using (var app = Starten(sqlite))
+        {
+            try
+            {
+                await app.AddUserAsync("waehrenddessen");
+                Assert.Equal("/", (await (await app.LoginAsync("vorher")).GetAsync("/")).Pfad);
+                Assert.False(app.Services.GetRequiredService<Datenbankstand>().Notbetrieb);
+                Assert.True(app.Services.GetRequiredService<Abgleich>().KopieFehlt);
+            }
+            finally
+            {
+                Directory.Delete(sqlite + "-journal");
+            }
+
+            await app.AddUserAsync("danach");
+            await GleichAsync(app);
+        }
+    }
+
+    [SkippableFact]
+    public async Task Leere_Hauptdatenbank_startet_nie_ohne_die_Daten_aus_der_SQLite_Datei()
+    {
+        using var bisher = new TestApp { Haupt = null };
+        await bisher.AddUserAsync("wichtig");
+        Directory.CreateDirectory(bisher.DbPath + "-journal");
+        try
+        {
+            using var zuFrueh = Starten(bisher.DbPath, behalten: true);
+            Assert.ThrowsAny<Exception>(() => zuFrueh.Services);
+        }
+        finally
+        {
+            Directory.Delete(bisher.DbPath + "-journal");
+        }
+
+        using var app = Starten(bisher.DbPath);
+        Assert.Equal("wichtig", await app.WithDbAsync(db => db.Mitarbeiter.Select(m => m.Personalnummer).SingleAsync()));
+        await GleichAsync(app);
+    }
+
+    [SkippableFact]
+    public async Task Beschaedigte_SQLite_Datei_wird_beiseitegelegt_und_neu_gefuellt()
+    {
+        var sqlite = Path.Combine(Path.GetTempPath(), $"gevitas-test-{Guid.NewGuid():N}.db");
+        using (var app = Starten(sqlite, behalten: true))
+        {
+            await app.AddUserAsync("7");
+        }
+
+        await File.WriteAllTextAsync(sqlite, string.Concat(Enumerable.Repeat("keine Datenbank ", 1000)));
+        using (var app = Starten(sqlite))
+        {
+            await app.AddUserAsync("8");
+            await BisAsync(() => Task.FromResult(Directory.GetFiles(Path.GetTempPath(), Path.GetFileName(sqlite) + ".defekt-*.bak").Length == 1));
+            await BisAsync(() => Task.FromResult(!app.Services.GetRequiredService<Abgleich>().KopieFehlt));
+            await GleichAsync(app);
+        }
+    }
+
     private static Task<Ergebnis> StempelnAsync(TestApp app, int id, TerminalAktion aktion) => app.MitAsync((BuchungsService s) => s.TerminalAsync(id, aktion));
 
     private static ApplicationDbContext Kopie(TestApp app) => new(app.Services.GetRequiredService<DbContextOptions<ApplicationDbContext>>());

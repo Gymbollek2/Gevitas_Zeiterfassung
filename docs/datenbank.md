@@ -22,6 +22,7 @@ die Anwendung die Tabellen an und übernimmt alle Daten aus der bisherigen SQLit
 | Hauptdatenbank fällt aus | Die Anwendung wechselt zu SQLite. Eine Eingabe, die gerade unterwegs war, wird wiederholt. Administratoren sehen einen Hinweis. |
 | Hauptdatenbank ist zurück | Alles aus dem Notbetrieb wird übertragen, danach läuft wieder die Hauptdatenbank. |
 | Hauptdatenbank ist leer | Sie bekommt den ganzen Inhalt der SQLite-Datei. |
+| SQLite-Datei ist beim Start gestört | Die Anwendung startet mit der Hauptdatenbank und holt die Kopie nach. Das passiert zum Beispiel, wenn Azure beim Hochladen die alte Version kurz weiterlaufen lässt. Eine beschädigte Datei wird als `….defekt-….bak` beiseitegelegt und ersetzt. |
 
 Wurde dieselbe Zeile während des Ausfalls in beiden Datenbanken geändert, gilt die spätere Änderung. Zeilen, die nicht mehr
 passen (zum Beispiel eine inzwischen vergebene Personalnummer), bleiben weg und stehen im Protokoll. Vor jeder Übertragung

@@ -103,6 +103,7 @@ public static class DatabaseSetup
         if (app.Configuration["Database:Provider"] == "Sqlite")
         {
             await SqliteAktualisierenAsync(db, app.Logger);
+            await Abgleich.SqliteTriggerEntfernenAsync(db);
         }
 
         var users = scope.ServiceProvider.GetRequiredService<UserService>();
@@ -124,16 +125,18 @@ public static class DatabaseSetup
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         if (File.Exists(path))
         {
-            await Abgleich.SqliteTriggerEntfernenAsync(db);
             await SqliteVorbereitenAsync(db, path, logger);
         }
 
-        await db.Database.MigrateAsync();
+        // MigrateAsync schreibt immer in die Datei, auch wenn es nichts zu tun gibt.
+        if ((await db.Database.GetPendingMigrationsAsync()).Any())
+        {
+            await db.Database.MigrateAsync();
+        }
     }
 
     private static async Task SqliteVorbereitenAsync(ApplicationDbContext db, string path, ILogger logger)
     {
-
         // Ältere Datenbanken wurden mit einer inzwischen ersetzten Migration angelegt. Die Tabellen sind identisch,
         // ohne diesen Eintrag würde EF sie aber noch einmal anlegen wollen und abbrechen.
         var hasUsers = await db.Database
@@ -147,6 +150,10 @@ public static class DatabaseSetup
 
         if (hasUsers && (await db.Database.GetPendingMigrationsAsync()).Any())
         {
+            await Abgleich.SqliteTriggerEntfernenAsync(db);
+
+            // Bricht eine Migration ab, bleibt ihre Sperre stehen, und die nächste würde ewig darauf warten.
+            await db.Database.ExecuteSqlRawAsync("DROP TABLE IF EXISTS __EFMigrationsLock");
             var backup = $"{path}.{DateTime.UtcNow:yyyyMMdd-HHmmss}.bak";
             await db.Database.ExecuteSqlAsync($"VACUUM INTO {backup}");
             logger.LogInformation("Datenbank vor der Aktualisierung gesichert: {Backup}", backup);

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using GevitasZeiterfassung.Models;
 using Microsoft.Data.SqlClient;
 using Microsoft.Data.Sqlite;
@@ -20,7 +21,16 @@ public class Abgleich(Hauptdatenbank hauptdatenbank, DbContextOptions<Applicatio
     private const int SicherungenBehalten = 5;
     private const string KopieGesperrt = "Notbetrieb beendet";
 
+    /// <summary>So lange wird beim Start auf eine gestörte SQLite-Datei gewartet.</summary>
+    private static readonly TimeSpan KopieAbwarten = TimeSpan.FromSeconds(5);
+
     private readonly SemaphoreSlim _sperre = new(1, 1);
+
+    /// <summary>Die SQLite-Datei war beim Start nicht benutzbar. Gearbeitet wird mit der Hauptdatenbank, die Kopie fehlt noch.</summary>
+    public bool KopieFehlt => _kopieFehlt;
+
+    private volatile bool _kopieFehlt;
+
     private IReadOnlyList<Tabelle>? _tabellen;
 
     private enum Zustand
@@ -41,26 +51,107 @@ public class Abgleich(Hauptdatenbank hauptdatenbank, DbContextOptions<Applicatio
 
     private record Aenderung(string Tabelle, string Schluessel, string Zeitpunkt);
 
-    /// <summary>Beim Start: beide Datenbanken aktualisieren und festlegen, mit welcher gearbeitet wird.</summary>
+    /// <summary>
+    /// Beim Start: beide Datenbanken aktualisieren und festlegen, mit welcher gearbeitet wird.
+    /// <para>Beim Hochladen einer neuen Version läuft die alte in Azure noch kurz weiter und benutzt dieselbe SQLite-Datei.
+    /// Ist die Datei deshalb nicht benutzbar, startet die Anwendung ohne Kopie und holt sie später nach.</para>
+    /// </summary>
     public async Task StartenAsync()
     {
-        await using (var sqlite = new ApplicationDbContext(sqliteOptionen))
+        var beginn = Stopwatch.GetTimestamp();
+        while (true)
         {
-            await DatabaseSetup.SqliteAktualisierenAsync(sqlite, logger);
+            try
+            {
+                await KopieEinrichtenAsync();
+                try
+                {
+                    await VerbindenAsync();
+                }
+                catch (Exception e) when (!IstKopiefehler(e))
+                {
+                    await NotbetriebBeginnenAsync(e);
+                }
 
-            // Auf Netzlaufwerken (Azure) funktioniert der sonst übliche WAL-Modus nicht.
-            await sqlite.Database.ExecuteSqlRawAsync("PRAGMA journal_mode = DELETE");
-            await SqliteEinrichtenAsync(sqlite);
+                return;
+            }
+            catch (Exception e) when (IstKopiefehler(e))
+            {
+                if (IstKopieDefekt(e) || Stopwatch.GetElapsedTime(beginn) > KopieAbwarten)
+                {
+                    await OhneKopieStartenAsync(e);
+                    return;
+                }
+
+                await Task.Delay(TimeSpan.FromSeconds(1));
+            }
+        }
+    }
+
+    private async Task KopieEinrichtenAsync()
+    {
+        await using var sqlite = new ApplicationDbContext(sqliteOptionen);
+        await DatabaseSetup.SqliteAktualisierenAsync(sqlite, logger);
+
+        // Auf Netzlaufwerken (Azure) funktioniert der sonst übliche WAL-Modus nicht.
+        await sqlite.Database.ExecuteSqlRawAsync("PRAGMA journal_mode = DELETE");
+        await SqliteEinrichtenAsync(sqlite);
+    }
+
+    private async Task OhneKopieStartenAsync(Exception grund)
+    {
+        logger.LogError(grund, "Die SQLite-Datei ist gerade nicht benutzbar. Die Anwendung startet ohne sie und holt die Kopie nach.");
+        await using var db = hauptdatenbank.Oeffnen();
+        await hauptdatenbank.AktualisierenAsync(db);
+        await hauptdatenbank.EinrichtenAsync(db, Tabellen(db));
+        if (!await db.Mitarbeiter.AnyAsync())
+        {
+            throw new InvalidOperationException("Die Hauptdatenbank ist leer und soll den Inhalt der SQLite-Datei bekommen. Ohne diese Datei geht es deshalb nicht weiter.", grund);
         }
 
+        _kopieFehlt = true;
+    }
+
+    /// <summary>Holt nach, was beim Start nicht ging. Eine beschädigte Datei wird beiseitegelegt und durch eine neue ersetzt.</summary>
+    private async Task KopieNachholenAsync()
+    {
+        await _sperre.WaitAsync();
         try
         {
-            await VerbindenAsync();
+            await KopieEinrichtenAsync();
         }
-        catch (Exception e)
+        catch (Exception e) when (IstKopieDefekt(e))
         {
-            await NotbetriebBeginnenAsync(e);
+            // Nur wenn die Hauptdatenbank da ist, sonst stünde die Anwendung mit einer leeren Kopie da.
+            if (!await ErreichbarAsync())
+            {
+                throw;
+            }
+
+            await using (var sqlite = new ApplicationDbContext(sqliteOptionen))
+            {
+                var pfad = DatabaseSetup.SqlitePfad(sqlite);
+                var beiseite = $"{pfad}.defekt-{DateTime.UtcNow:yyyyMMdd-HHmmss}.bak";
+                SqliteConnection.ClearPool((SqliteConnection)sqlite.Database.GetDbConnection());
+                File.Move(pfad, beiseite);
+                if (File.Exists(pfad + "-journal"))
+                {
+                    File.Move(pfad + "-journal", beiseite + "-journal");
+                }
+
+                logger.LogError(e, "Die SQLite-Datei ist beschädigt. Sie liegt jetzt in {Beiseite}, die Kopie wird neu angelegt.", beiseite);
+            }
+
+            await KopieEinrichtenAsync();
         }
+        finally
+        {
+            _sperre.Release();
+        }
+
+        await VerbindenAsync();
+        _kopieFehlt = false;
+        logger.LogWarning("Die SQLite-Kopie ist nachgeholt und wieder auf dem aktuellen Stand.");
     }
 
     /// <summary>Nach einem Fehler: Ist die Hauptdatenbank wirklich weg, warum auch immer, übernimmt die Kopie. Ein einzelner Aussetzer genügt dafür nicht.</summary>
@@ -111,6 +202,14 @@ public class Abgleich(Hauptdatenbank hauptdatenbank, DbContextOptions<Applicatio
         return false;
     }
 
+    /// <summary>Die SQLite-Datei macht Ärger, nicht die Hauptdatenbank.</summary>
+    private static bool IstKopiefehler(Exception? e) =>
+        !IstHauptdatenbankfehler(e) && e is not null && (e is SqliteException or IOException or UnauthorizedAccessException || IstKopiefehler(e.InnerException));
+
+    /// <summary>SQLite meldet 11, wenn die Datei beschädigt ist, und 26, wenn sie gar keine Datenbank ist.</summary>
+    private static bool IstKopieDefekt(Exception? e) =>
+        e is not null && (e is SqliteException { SqliteErrorCode: 11 or 26 } || IstKopieDefekt(e.InnerException));
+
     /// <summary>Eine Anfrage wollte noch in die Kopie schreiben, obwohl inzwischen wieder die Hauptdatenbank dran ist.</summary>
     public static bool IstKopieGesperrt(Exception? e) =>
         e is not null && (e is SqliteException && e.Message.Contains(KopieGesperrt) || IstKopieGesperrt(e.InnerException));
@@ -123,6 +222,11 @@ public class Abgleich(Hauptdatenbank hauptdatenbank, DbContextOptions<Applicatio
             if (stand.Notbetrieb)
             {
                 return;
+            }
+
+            if (_kopieFehlt)
+            {
+                await KopieEinrichtenAsync();
             }
 
             await using var sqlite = new ApplicationDbContext(sqliteOptionen);
@@ -141,6 +245,7 @@ public class Abgleich(Hauptdatenbank hauptdatenbank, DbContextOptions<Applicatio
 
             await transaktion.CommitAsync();
             stand.Notbetrieb = true;
+            _kopieFehlt = false;
             logger.LogError(grund, "{Datenbank} ist nicht erreichbar. Die Anwendung arbeitet im Notbetrieb mit SQLite weiter.", hauptdatenbank.Name);
         }
         finally
@@ -190,6 +295,12 @@ public class Abgleich(Hauptdatenbank hauptdatenbank, DbContextOptions<Applicatio
     /// <summary>Holt neue Änderungen aus der Hauptdatenbank in die Kopie.</summary>
     public async Task NachziehenAsync()
     {
+        if (_kopieFehlt)
+        {
+            await KopieNachholenAsync();
+            return;
+        }
+
         await _sperre.WaitAsync();
         try
         {
@@ -401,8 +512,22 @@ public class Abgleich(Hauptdatenbank hauptdatenbank, DbContextOptions<Applicatio
         SELECT CAST("Kennung" AS varchar(36)) AS "Kennung", "BereinigtBis", COALESCE((SELECT max("Nr") FROM "Aenderungen"), "BereinigtBis") AS "Letzte" FROM "Abgleich"
         """).SingleAsync();
 
+    /// <summary>
+    /// Legt Merker und Trigger an. Stimmt schon alles, bleibt die Datei unberührt. Sonst passiert es in einem Zug,
+    /// damit eine zweite Instanz im Notbetrieb nie ohne Trigger schreibt.
+    /// </summary>
     private async Task SqliteEinrichtenAsync(ApplicationDbContext sqlite)
     {
+        var gewollt = Tabellen(sqlite)
+            .SelectMany(t => new[] { ("INSERT", "NEW"), ("UPDATE", "NEW"), ("DELETE", "OLD") }, (t, a) => TriggerFuer(t, a.Item1, a.Item2))
+            .ToDictionary(t => t.Name, t => t.Sql);
+        var vorhanden = await TriggerLesenAsync(sqlite);
+        if (vorhanden.Count == gewollt.Count && gewollt.All(t => vorhanden.GetValueOrDefault(t.Key) == t.Value))
+        {
+            return;
+        }
+
+        await using var transaktion = await sqlite.Database.BeginTransactionAsync();
         await sqlite.Database.ExecuteSqlRawAsync("""
             CREATE TABLE IF NOT EXISTS Aenderungen (
                 Nr INTEGER PRIMARY KEY AUTOINCREMENT, Tabelle TEXT NOT NULL, Schluessel TEXT NOT NULL,
@@ -410,27 +535,38 @@ public class Abgleich(Hauptdatenbank hauptdatenbank, DbContextOptions<Applicatio
             CREATE TABLE IF NOT EXISTS Abgleich (Zustand INTEGER NOT NULL, Kennung TEXT NULL, Stand INTEGER NOT NULL);
             INSERT INTO Abgleich SELECT 0, NULL, 0 WHERE NOT EXISTS (SELECT 1 FROM Abgleich);
             """);
-        foreach (var t in Tabellen(sqlite))
+        await SqliteTriggerEntfernenAsync(sqlite);
+        foreach (var sql in gewollt.Values)
         {
-            foreach (var (art, zeile) in new[] { ("INSERT", "NEW"), ("UPDATE", "NEW"), ("DELETE", "OLD") })
-            {
-                await AusfuehrenAsync(sqlite, $"""
-                    CREATE TRIGGER "{TriggerPraefix}{art}_{t.Name}" AFTER {art} ON "{t.Name}" BEGIN
-                        SELECT RAISE(ABORT, '{KopieGesperrt}') WHERE (SELECT Zustand FROM Abgleich) = {(int)Zustand.Kopie};
-                        INSERT INTO Aenderungen (Tabelle, Schluessel) SELECT '{t.Name}', {zeile}."{t.Schluesselspalte}" WHERE (SELECT Zustand FROM Abgleich) = {(int)Zustand.Notbetrieb};
-                    END
-                    """);
-            }
+            await AusfuehrenAsync(sqlite, sql);
         }
+
+        await transaktion.CommitAsync();
     }
 
     private const string TriggerPraefix = "aenderung_";
 
+    private record Trigger(string Name, string Sql);
+
+    private static Trigger TriggerFuer(Tabelle t, string art, string zeile)
+    {
+        var name = $"{TriggerPraefix}{art}_{t.Name}";
+        return new Trigger(name, $"""
+            CREATE TRIGGER "{name}" AFTER {art} ON "{t.Name}" BEGIN
+                SELECT RAISE(ABORT, '{KopieGesperrt}') WHERE (SELECT Zustand FROM Abgleich) = {(int)Zustand.Kopie};
+                INSERT INTO Aenderungen (Tabelle, Schluessel) SELECT '{t.Name}', {zeile}."{t.Schluesselspalte}" WHERE (SELECT Zustand FROM Abgleich) = {(int)Zustand.Notbetrieb};
+            END
+            """);
+    }
+
+    private static async Task<Dictionary<string, string>> TriggerLesenAsync(ApplicationDbContext sqlite) =>
+        (await sqlite.Database.SqlQueryRaw<Trigger>("SELECT name AS Name, sql AS Sql FROM sqlite_master WHERE type = 'trigger' AND name LIKE {0}", TriggerPraefix + "%").ToListAsync())
+        .ToDictionary(t => t.Name, t => t.Sql);
+
     /// <summary>Vor Migrationen und ohne Hauptdatenbank dürfen die Trigger der Kopie nicht im Weg sein.</summary>
     public static async Task SqliteTriggerEntfernenAsync(ApplicationDbContext sqlite)
     {
-        var trigger = await sqlite.Database.SqlQueryRaw<string>("SELECT name AS Value FROM sqlite_master WHERE type = 'trigger' AND name LIKE {0}", TriggerPraefix + "%").ToListAsync();
-        foreach (var name in trigger)
+        foreach (var name in (await TriggerLesenAsync(sqlite)).Keys)
         {
             await AusfuehrenAsync(sqlite, $"DROP TRIGGER \"{name}\"");
         }
