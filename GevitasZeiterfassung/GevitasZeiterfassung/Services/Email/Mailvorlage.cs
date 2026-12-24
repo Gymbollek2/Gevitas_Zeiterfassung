@@ -35,6 +35,11 @@ public static class Mailvorlage
             angaben.Add($"{zahl.Name}: {zahl.Wert}");
         }
 
+        if (m.Adresse is { } adresse)
+        {
+            angaben.Add($"{adresse.Name}: {adresse.Url}");
+        }
+
         angaben.AddRange(m.Angaben.Select(a => $"{a.Name}: {a.Wert}"));
         if (angaben.Count > 0)
         {
@@ -158,14 +163,20 @@ public static class Mailvorlage
 
     private static string Angaben(Mailinhalt m)
     {
-        if (m.Angaben.Count == 0)
+        var angaben = m.Angaben.Select(a => (a.Name, Wert: H(a.Wert))).ToList();
+        if (m.Adresse is { } adresse)
+        {
+            angaben.Insert(0, (adresse.Name, $"""<a href="{H(adresse.Url)}" style="color:#0168b3;word-break:break-all;">{H(adresse.Url)}</a>"""));
+        }
+
+        if (angaben.Count == 0)
         {
             return "";
         }
 
         // Beschriftung über dem Wert, damit auch lange Texte auf dem Handy Platz haben.
-        var zeilen = m.Angaben.Select((a, i) => $"""
-            <tr><td style="{Schrift}padding:12px 18px;{(i == 0 ? "" : "border-top:1px solid #dae4ed;")}font-size:16px;line-height:23px;font-weight:600;color:#10202f;"><span style="font-size:13px;line-height:18px;font-weight:400;color:#52657a;">{H(a.Name)}</span><br>{H(a.Wert)}</td></tr>
+        var zeilen = angaben.Select((a, i) => $"""
+            <tr><td style="{Schrift}padding:12px 18px;{(i == 0 ? "" : "border-top:1px solid #dae4ed;")}font-size:16px;line-height:23px;font-weight:600;color:#10202f;"><span style="font-size:13px;line-height:18px;font-weight:400;color:#52657a;">{H(a.Name)}</span><br>{a.Wert}</td></tr>
             """);
         return $"""{Tabelle} width="100%" style="margin:24px 0 0;border-radius:16px;background:#f3f7fa;">{string.Concat(zeilen)}</table>""";
     }

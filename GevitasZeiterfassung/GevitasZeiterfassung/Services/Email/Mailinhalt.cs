@@ -28,6 +28,9 @@ public record Mailinhalt(string Titel, string Text)
     /// <summary>Beschriftete Einzelheiten.</summary>
     public IReadOnlyList<(string Name, string Wert)> Angaben { get; init; } = [];
 
+    /// <summary>Internetadresse zum Lesen und Anklicken, steht vor den Einzelheiten.</summary>
+    public (string Name, string Url)? Adresse { get; init; }
+
     /// <summary>Was jemand dazu geschrieben hat.</summary>
     public (string Von, string Text)? Zitat { get; init; }
 

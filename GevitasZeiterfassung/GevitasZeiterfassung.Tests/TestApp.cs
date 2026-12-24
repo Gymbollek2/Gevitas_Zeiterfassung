@@ -69,6 +69,7 @@ public class TestApp : WebApplicationFactory<Program>
         builder.UseSetting("Database:Provider", Haupt?.Anbieter ?? "Sqlite");
         builder.UseSetting("Database:AbgleichSekunden", "1");
         builder.UseSetting("Email:Versand", "Aus");
+        builder.UseSetting("Email:AppUrl", "https://zeit.example.com/");
         builder.ConfigureTestServices(services =>
         {
             services.AddSingleton<TimeProvider>(Uhr);

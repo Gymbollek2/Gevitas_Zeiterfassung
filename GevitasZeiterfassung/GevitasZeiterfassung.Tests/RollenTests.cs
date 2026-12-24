@@ -120,7 +120,8 @@ public class RollenTests : AppTests
         Assert.Equal(["Dein Passwort ist geändert", "Dein Zugang zur Gevitas Zeiterfassung", "Neu in deinem Team: Nina Neu"], App.Emails.Gesendet.Select(m => m.Betreff).Order());
         var zugang = Assert.Single(App.Emails.Gesendet, m => m.Text.Contains(startpasswort) || m.Html.Contains(startpasswort));
         Assert.Equal(("nina@example.com", "Dein Zugang zur Gevitas Zeiterfassung"), (zugang.An, zugang.Betreff));
-        Assert.Contains(startpasswort, zugang.Text);
+        Assert.Contains("Adresse: https://zeit.example.com\nPersonalnummer: 77\nStartpasswort: " + startpasswort, zugang.Text);
+        Assert.Contains(">https://zeit.example.com</a>", zugang.Html);
         Assert.Contains(startpasswort, zugang.Html);
     }
 

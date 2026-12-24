@@ -15,6 +15,9 @@ public class BenachrichtigungsService(ApplicationDbContext db, EmailQueue queue,
 {
     private readonly List<EmailNachricht> _mails = [];
 
+    /// <summary>Adresse der Anwendung ohne Schrägstrich am Ende, leer, wenn sie nicht eingestellt ist.</summary>
+    private readonly string _appUrl = (options.Value.AppUrl ?? "").TrimEnd('/');
+
     /// <summary>Meldet etwas in der Glocke und per Mail. Ausgeschiedene Personen bekommen nichts mehr.</summary>
     /// <param name="kurz">Text für die Glocke. Er muss ohne die Einzelheiten der Mail verständlich sein.</param>
     /// <param name="link">Seite in der Anwendung, zum Beispiel „/Antraege“.</param>
@@ -44,6 +47,7 @@ public class BenachrichtigungsService(ApplicationDbContext db, EmailQueue queue,
     {
         Betreff = "Dein Zugang zur Gevitas Zeiterfassung",
         Rubrik = "Dein Zugang",
+        Adresse = _appUrl.Length == 0 ? null : ("Adresse", _appUrl),
         Angaben = [("Personalnummer", person.Personalnummer), ("Startpasswort", startpasswort)],
         Schritte =
         [
@@ -121,11 +125,10 @@ public class BenachrichtigungsService(ApplicationDbContext db, EmailQueue queue,
             return false;
         }
 
-        var basis = (options.Value.AppUrl ?? "").TrimEnd('/');
         _mails.Add(Mailvorlage.Erstellen(person.Email, inhalt with
         {
             Anrede = person.Vorname,
-            Knopf = link is null || basis.Length == 0 ? null : (knopf, basis + link)
+            Knopf = link is null || _appUrl.Length == 0 ? null : (knopf, _appUrl + link)
         }));
         return queue.IstEingerichtet;
     }
