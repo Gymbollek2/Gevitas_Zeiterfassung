@@ -16,8 +16,9 @@
     {
         if (User.Mindestens(punkt.Ab))
         {
-            // Leere Werte, damit nicht die Nummer der gerade offenen Seite im Link landet.
-            <a asp-page="@punkt.Seite" asp-route-nummer="" asp-route-id="" aria-current="@(punkt.Seite == seite ? "page" : null)">
+            // Ohne Nummer, sonst führt „Berichte“ aus einem geöffneten Bericht wieder zu ihm selbst.
+            // Es muss null sein: Zu einem leeren Text gibt es keine Adresse, weil die Seite nur Zahlen erlaubt.
+            <a asp-page="@punkt.Seite" asp-route-nummer="@null" aria-current="@(punkt.Seite == seite ? "page" : null)">
                 <svg class="i"><use href="#i-@punkt.Symbol" /></svg>@(text ?? punkt.Text)
                 @if (punkt == Menue.Antraege && zuGenehmigen > 0)
                 {

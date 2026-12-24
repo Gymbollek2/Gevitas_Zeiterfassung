@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.RegularExpressions;
 using GevitasZeiterfassung.Models;
+using GevitasZeiterfassung.Pages;
 using GevitasZeiterfassung.Services;
 using Microsoft.EntityFrameworkCore;
 
@@ -34,6 +35,34 @@ public class RollenTests : AppTests
                 Assert.Equal((seite, rolle >= ab ? HttpStatusCode.OK : HttpStatusCode.Forbidden), (seite, (await browser.GetAsync(seite)).Status));
                 Assert.False(rolle < ab && menue.Contains($"href=\"{seite}\""), $"{seite} steht im Menü von {rolle}");
             }
+        }
+    }
+
+    [Fact]
+    public async Task Jeder_Menuepunkt_fuehrt_von_jeder_Seite_ans_Ziel()
+    {
+        await App.AddUserAsync("admin", Rolle.Administrator);
+        var browser = await App.LoginAsync("admin");
+        var menue = Links((await browser.GetAsync("/")).Html);
+        Assert.Equal(Menue.Alle.Count(), menue.Count);
+        foreach (var (text, ziel) in menue)
+        {
+            // Ein leerer Link liefert keinen Fehler, er führt nur nirgendwohin. Deshalb zählt die Adresse, auf der man landet.
+            var seite = await browser.GetAsync(ziel);
+            Assert.Equal((text, HttpStatusCode.OK, ziel), (text, seite.Status, seite.Pfad));
+        }
+
+        // Aus einem geöffneten Bericht oder Mitarbeiter heraus darf dessen Nummer nicht in die Links geraten.
+        foreach (var seite in new[] { "/Berichte/500", "/Berichte/539", $"{Bearbeiten}/1", "/Antraege/Genehmigen" })
+        {
+            Assert.Equal(menue, Links((await browser.GetAsync(seite)).Html));
+        }
+
+        static List<(string Text, string Ziel)> Links(string html)
+        {
+            var nav = Regex.Match(html, "<nav id=\"menue\".*?</nav>", RegexOptions.Singleline).Value;
+            return [.. Regex.Matches(nav, "<a [^>]*href=\"([^\"]*)\"[^>]*>.*?</svg>\\s*([^<]+?)\\s*<", RegexOptions.Singleline)
+                .Select(m => (m.Groups[2].Value, m.Groups[1].Value))];
         }
     }
 
