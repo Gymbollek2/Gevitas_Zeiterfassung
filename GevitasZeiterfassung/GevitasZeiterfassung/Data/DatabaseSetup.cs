@@ -1,9 +1,11 @@
 using GevitasZeiterfassung.Models;
 using GevitasZeiterfassung.Options;
 using GevitasZeiterfassung.Services;
+using Microsoft.Data.SqlClient;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Npgsql;
 
 namespace GevitasZeiterfassung.Data;
 
@@ -11,37 +13,97 @@ public static class DatabaseSetup
 {
     private const string ErsteMigration = "20250401143613_zeiterfassung";
 
+    /// <summary>Sekunden für den Verbindungsaufbau. Danach übernimmt der Notbetrieb.</summary>
+    private const int HoechstensWarten = 5;
+
     public static void AddDatabase(this IServiceCollection services, IConfiguration configuration)
     {
-        var connectionString = configuration.GetConnectionString("DefaultConnection")
-            ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection fehlt.");
-
+        services.AddSingleton<Datenbankstand>();
+        string Verbindung(string name) => configuration.GetConnectionString(name) ?? throw new InvalidOperationException($"ConnectionStrings:{name} fehlt.");
         switch (configuration["Database:Provider"])
         {
-            case "SqlServer":
-                services.AddDbContext<ApplicationDbContext, SqlServerDbContext>(options =>
-                    options.UseSqlServer(connectionString, sql => sql.EnableRetryOnFailure()));
+            case null or "" or "Postgres":
+                var postgres = new NpgsqlConnectionStringBuilder(Verbindung("Postgres"));
+                postgres.Timeout = Math.Min(postgres.Timeout, HoechstensWarten);
+                services.AddHauptdatenbank<PostgresHauptdatenbank, PostgresDbContext>(options => options.UseNpgsql(postgres.ConnectionString), Verbindung("Sqlite"));
                 break;
-            case null or "" or "Sqlite":
-                services.AddDbContext<ApplicationDbContext>(options => options.UseSqlite(connectionString));
+            case "SqlServer":
+                var sqlServer = new SqlConnectionStringBuilder(Verbindung("SqlServer")) { ConnectTimeout = HoechstensWarten, ConnectRetryCount = 0, PoolBlockingPeriod = PoolBlockingPeriod.NeverBlock };
+                services.AddHauptdatenbank<SqlServerHauptdatenbank, SqlServerDbContext>(options => options.UseSqlServer(sqlServer.ConnectionString), Verbindung("Sqlite"));
+                break;
+            case "Sqlite":
+                services.AddDbContext<ApplicationDbContext>(options => options.UseSqlite(Verbindung("Sqlite")));
                 break;
             case var provider:
-                throw new InvalidOperationException($"Database:Provider '{provider}' ist unbekannt (Sqlite oder SqlServer).");
+                throw new InvalidOperationException($"Database:Provider '{provider}' ist unbekannt (Postgres, SqlServer oder Sqlite).");
         }
     }
 
-    /// <summary>Bringt die Datenbank beim Start auf den aktuellen Stand.</summary>
-    public static async Task InitializeDatabaseAsync(this WebApplication app)
+    /// <summary>Hauptdatenbank mit SQLite-Kopie für den Notbetrieb.</summary>
+    private static void AddHauptdatenbank<THaupt, TContext>(this IServiceCollection services, Action<DbContextOptionsBuilder> haupt, string sqlite)
+        where THaupt : Hauptdatenbank where TContext : ApplicationDbContext
     {
-        await using var scope = app.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-
-        if (db.Database.IsSqlite())
+        services.AddSingleton<Hauptdatenbank, THaupt>();
+        services.AddSingleton<AenderungMelden>();
+        services.AddSingleton<Abgleich>();
+        services.AddHostedService<AbgleichService>();
+        services.AddDbContext<TContext>((dienste, options) =>
         {
-            await PrepareSqliteAsync(db, app.Logger);
+            haupt(options);
+            options.AddInterceptors(dienste.GetRequiredService<AenderungMelden>());
+        }, optionsLifetime: ServiceLifetime.Singleton);
+        services.AddDbContext<ApplicationDbContext>(options => options.UseSqlite(sqlite), optionsLifetime: ServiceLifetime.Singleton);
+
+        // Ersetzt die Registrierung darüber: Jede Anfrage bekommt die Datenbank, mit der gerade gearbeitet wird.
+        services.AddScoped<ApplicationDbContext>(dienste => dienste.GetRequiredService<Datenbankstand>().Notbetrieb
+            ? new ApplicationDbContext(dienste.GetRequiredService<DbContextOptions<ApplicationDbContext>>())
+            : dienste.GetRequiredService<TContext>());
+    }
+
+    /// <summary>Fällt die Hauptdatenbank während einer Anfrage aus, wiederholt der Browser sie, und dann antwortet die SQLite-Kopie.</summary>
+    public static void UseNotbetrieb(this WebApplication app)
+    {
+        if (app.Services.GetService<Abgleich>() is not { } abgleich)
+        {
+            return;
         }
 
-        await db.Database.MigrateAsync();
+        app.Use(async (context, next) =>
+        {
+            try
+            {
+                await next(context);
+            }
+            catch (Exception e) when (!context.Response.HasStarted && (Abgleich.IstHauptdatenbankfehler(e) || Abgleich.IstKopieGesperrt(e)))
+            {
+                var notbetrieb = await abgleich.AusfallPruefenAsync(e);
+                if (!notbetrieb && !Abgleich.IstVerbindungsfehler(e) && !Abgleich.IstKopieGesperrt(e))
+                {
+                    throw;
+                }
+
+                context.Response.Clear();
+
+                // Status 307: Der Browser schickt auch Formulare mit allen Eingaben noch einmal.
+                context.Response.Redirect(context.Request.PathBase + context.Request.Path + context.Request.QueryString, permanent: false, preserveMethod: true);
+            }
+        });
+    }
+
+    /// <summary>Bringt die Datenbanken beim Start auf den aktuellen Stand.</summary>
+    public static async Task InitializeDatabaseAsync(this WebApplication app)
+    {
+        if (app.Services.GetService<Abgleich>() is { } abgleich)
+        {
+            await abgleich.StartenAsync();
+        }
+
+        await using var scope = app.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        if (app.Configuration["Database:Provider"] == "Sqlite")
+        {
+            await SqliteAktualisierenAsync(db, app.Logger);
+        }
 
         var users = scope.ServiceProvider.GetRequiredService<UserService>();
         await users.UpgradeLegacyPasswordsAsync();
@@ -53,14 +115,24 @@ public static class DatabaseSetup
         await db.Benachrichtigungen.Where(b => b.Gelesen && b.ErstelltAm < grenze).ExecuteDeleteAsync();
     }
 
-    private static async Task PrepareSqliteAsync(ApplicationDbContext db, ILogger logger)
+    public static string SqlitePfad(ApplicationDbContext db) =>
+        Path.GetFullPath(new SqliteConnectionStringBuilder(db.Database.GetConnectionString()).DataSource);
+
+    public static async Task SqliteAktualisierenAsync(ApplicationDbContext db, ILogger logger)
     {
-        var path = Path.GetFullPath(new SqliteConnectionStringBuilder(db.Database.GetConnectionString()).DataSource);
+        var path = SqlitePfad(db);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        if (!File.Exists(path))
+        if (File.Exists(path))
         {
-            return;
+            await Abgleich.SqliteTriggerEntfernenAsync(db);
+            await SqliteVorbereitenAsync(db, path, logger);
         }
+
+        await db.Database.MigrateAsync();
+    }
+
+    private static async Task SqliteVorbereitenAsync(ApplicationDbContext db, string path, ILogger logger)
+    {
 
         // Ältere Datenbanken wurden mit einer inzwischen ersetzten Migration angelegt. Die Tabellen sind identisch,
         // ohne diesen Eintrag würde EF sie aber noch einmal anlegen wollen und abbrechen.

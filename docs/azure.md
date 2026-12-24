@@ -5,14 +5,23 @@
 `infra/main.bicep` legt Web-App (Linux, .NET 10), Azure SQL und den E-Mail-Versand an. Zugriffe laufen über eine
 Managed Identity, deshalb gibt es keine Datenbank- oder Mail-Passwörter.
 
-**Das kostet laufend Geld** (App Service B1 und Azure SQL Basic). Die Preise stehen im
-[Azure-Preisrechner](https://azure.microsoft.com/de-de/pricing/calculator/).
-
 ```powershell
 az login
 az group create -n gevitas-zeiterfassung -l germanywestcentral
-az deployment group create -g gevitas-zeiterfassung -f infra/main.bicep
+az deployment group create -g gevitas-zeiterfassung -f infra/main.bicep -p location=swedencentral
 ```
+
+Voreingestellt sind die **kostenlosen Stufen** (App Service F1 und das Gratisangebot von Azure SQL). Ist ihr Kontingent
+verbraucht, pausieren sie, statt Kosten zu verursachen. Postgres gibt es in Azure nur gegen Geld, deshalb läuft dort Azure SQL.
+
+- Das Gratisangebot reicht für rund 55 Stunden Datenbankbetrieb im Monat. Danach und immer wenn die Datenbank schläft, arbeitet
+  die Anwendung mit ihrer SQLite-Kopie weiter und überträgt alles später (siehe [datenbank.md](datenbank.md)).
+- Ohne Besucher schläft die Anwendung ein. Der nächste Aufruf dauert dann etwas länger.
+- Solange sie schläft, erinnert sie niemanden ans Ausstempeln.
+- Neue Abos haben nicht in jeder Region einen kostenlosen Platz. In Schweden, Österreich, Polen und Italien ging es.
+
+Mit `-p kostenlos=false` läuft sie durchgehend und schneller, **kostet dann aber laufend Geld** (App Service B1 und
+Azure SQL Basic, siehe [Azure-Preisrechner](https://azure.microsoft.com/de-de/pricing/calculator/)).
 
 Der letzte Befehl fragt nach `ersterAdminPasswort`. Damit meldest du dich später einmalig als `admin` an und legst
 dann ein eigenes Passwort fest. Am Ende stehen in den Outputs der App-Name und die URL.
@@ -21,7 +30,7 @@ dann ein eigenes Passwort fest. Am Ende stehen in den Outputs der App-Name und d
 
 ```powershell
 dotnet publish GevitasZeiterfassung/GevitasZeiterfassung -c Release -o publish
-Compress-Archive publish/* publish.zip -Force
+tar -a -cf publish.zip -C publish (Get-ChildItem publish -Name)
 az webapp deploy -g gevitas-zeiterfassung -n <App-Name> --src-path publish.zip --type zip
 ```
 
@@ -37,8 +46,7 @@ geschrieben, also `Email__Versand`.
 
 | Einstellung | Bedeutung |
 | --- | --- |
-| `Database:Provider` | `Sqlite` (lokal) oder `SqlServer` (Azure SQL) |
-| `ConnectionStrings:DefaultConnection` | Verbindung zur Datenbank |
+| `Database:…`, `ConnectionStrings:…` | siehe [datenbank.md](datenbank.md) |
 | `ErsterAdmin:Passwort` | Legt bei leerer Datenbank den Benutzer `admin` an. Lokal (`appsettings.Local.json`, wird nicht eingecheckt) gelten diese Zugangsdaten immer. |
 | `Zeiterfassung:Zeitzone` | Zeitzone fürs Stempeln, Standard `Europe/Berlin` |
 | `Zeiterfassung:SollzeitProTag` | Standard `08:00` |
@@ -47,8 +55,6 @@ geschrieben, also `Email__Versand`.
 | `Email:AppUrl` | Adresse der Anwendung. Ohne sie haben die Mails keinen Knopf zur passenden Seite. |
 
 Rollen, Zuständigkeiten und die übrigen Regeln stehen in [rollen.md](rollen.md).
-
-SQLite ist nur für den lokalen Betrieb gedacht. Auf dem Netzlaufwerk von App Service drohen Sperrprobleme.
 
 ## E-Mail über Azure
 
@@ -98,3 +104,16 @@ Oben in jeder Mail steht das Icon der Zeiterfassung, es hängt an der Mail und w
 Das Bild neben dem Absender im Posteingang legt dagegen das Mailprogramm fest. Bei einem eigenen Postfach (Microsoft 365,
 Google Workspace) lädst du dafür `docs/absender-icon.png` als Profilbild des Postfachs hoch. Die kostenlose Adresse von
 Azure hat kein Profil. Dort geht es nur mit eigener Domain und BIMI, was meist ein kostenpflichtiges Zertifikat braucht.
+
+## Chrome meldet „Gefährliche Website“
+
+Google stuft neue Anmeldeseiten auf `azurewebsites.net` manchmal fälschlich als Phishing ein, vor allem wenn sie das Logo
+einer Firma zeigen. Den Eintrag kann nur Google löschen:
+
+1. Den Fehler unter <https://safebrowsing.google.com/safebrowsing/report_error/> melden.
+2. Hilft das nicht, die Adresse in der [Google Search Console](https://search.google.com/search-console) anmelden (Methode
+   „HTML-Tag“), den Wert aus `content` als Einstellung `Google__Bestaetigung` in Azure eintragen und unter
+   „Sicherheitsprobleme“ eine Überprüfung beantragen.
+
+Dauerhaft hilft eine Adresse unter der Domain der Firma, zum Beispiel `zeiterfassung.<firma>.de`. Eigene Domains gibt es in
+App Service erst ab einer kostenpflichtigen Stufe.

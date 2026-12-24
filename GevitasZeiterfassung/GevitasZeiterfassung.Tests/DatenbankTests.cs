@@ -31,16 +31,14 @@ public class DatenbankTests : AppTests
         Assert.Equal([(new DateOnly(2026, 7, 10), new TimeOnly(8, 0), new TimeOnly(16, 30)), (new DateOnly(2026, 7, 13), new TimeOnly(22, 0), new TimeOnly(6, 0))],
             zeiten.Select(z => (z.Datum, z.Beginn, z.Ende!.Value)));
         Assert.Equal("/", (await (await App.LoginAsync("7", "abc")).GetAsync("/")).Pfad);
-        foreach (var kopie in Directory.GetFiles(Path.GetTempPath(), Path.GetFileName(App.DbPath) + ".*.bak"))
-        {
-            File.Delete(kopie);
-        }
     }
 
     [Fact]
     public async Task Modell_und_Migrationen_passen_zusammen()
     {
         Assert.False(await App.WithDbAsync(db => Task.FromResult(db.Database.HasPendingModelChanges())));
+        await using var postgres = new PostgresDbContext(new DbContextOptionsBuilder<PostgresDbContext>().UseNpgsql("Host=.").Options);
+        Assert.False(postgres.Database.HasPendingModelChanges());
         await using var sqlServer = new SqlServerDbContext(new DbContextOptionsBuilder<SqlServerDbContext>().UseSqlServer("Server=.").Options);
         Assert.False(sqlServer.Database.HasPendingModelChanges());
     }

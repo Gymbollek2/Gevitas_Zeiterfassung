@@ -17,6 +17,7 @@ public class AnmeldungTests : AppTests
             Assert.StartsWith("/Login", (await App.NewBrowser().GetAsync(url)).Pfad);
         }
 
+        Assert.Contains("Interne Zeiterfassung für Beschäftigte", (await App.NewBrowser().GetAsync("/Login")).Html);
         Assert.Equal(HttpStatusCode.OK, (await App.NewBrowser().GetAsync("/health")).Status);
     }
 
@@ -122,7 +123,7 @@ public class AnmeldungTests : AppTests
     {
         await App.AddUserAsync("admin", Rolle.Administrator);
 
-        using var neustart = new TestApp { DbPath = App.DbPath, Umgebung = umgebung, AdminPasswort = "Aus-den-appsettings" };
+        using var neustart = new TestApp { DbPath = App.DbPath, Haupt = App.Haupt, DateiBehalten = true, Umgebung = umgebung, AdminPasswort = "Aus-den-appsettings" };
         var seite = await (await neustart.LoginAsync("admin", "Aus-den-appsettings")).GetAsync("/");
         Assert.Equal(erwartet, seite.Pfad.Split('?')[0]);
     }

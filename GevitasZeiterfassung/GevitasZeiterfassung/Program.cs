@@ -7,6 +7,7 @@ using GevitasZeiterfassung.Services.Email;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -115,9 +116,12 @@ if (!app.Environment.IsDevelopment())
     {
         context.Response.Headers.ContentSecurityPolicy = "default-src 'self'; frame-ancestors 'none'; form-action 'self'";
         context.Response.Headers.XContentTypeOptions = "nosniff";
+        context.Response.Headers["X-Robots-Tag"] = "noindex, nofollow"; // interne Anwendung, gehört in keine Suchmaschine
         return next();
     });
 }
+
+app.UseNotbetrieb();
 
 // Schriften tragen ihre Version im Dateinamen und müssen deshalb nie neu geprüft werden.
 app.Use((context, next) =>
@@ -145,7 +149,10 @@ app.MapRazorPages().WithStaticAssets();
 
 // Für die Integritätsprüfung von Azure App Service.
 app.MapGet("/health", async (ApplicationDbContext db) =>
-    await db.Database.CanConnectAsync() ? Results.Ok("OK") : Results.StatusCode(StatusCodes.Status503ServiceUnavailable));
+{
+    await db.Database.ExecuteSqlRawAsync("SELECT 1"); // schlägt das fehl, schaltet UseNotbetrieb um
+    return "OK";
+});
 
 app.Run();
 

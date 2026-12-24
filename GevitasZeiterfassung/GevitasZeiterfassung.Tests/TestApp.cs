@@ -45,6 +45,16 @@ public class TestApp : WebApplicationFactory<Program>
     /// <summary>Andere Datenbankdatei verwenden, um einen Neustart nachzustellen.</summary>
     public string DbPath { get => _dbPath; init => _dbPath = value; }
 
+    /// <summary>Die Datei nach dem Beenden für den nächsten Start liegen lassen.</summary>
+    public bool DateiBehalten { get; init; }
+
+    /// <summary>
+    /// Hauptdatenbank mit Anbieter und Verbindung, ohne arbeitet die Anwendung nur mit SQLite. Mit TEST_POSTGRES (zum Beispiel „Host=localhost;Username=postgres“)
+    /// laufen alle Tests gegen einen echten Server, jeder in einer eigenen Datenbank.
+    /// </summary>
+    public (string Anbieter, string Verbindung)? Haupt { get; init; } =
+        Environment.GetEnvironmentVariable("TEST_POSTGRES") is { Length: > 0 } server ? ("Postgres", $"{server};Database=test_{Guid.NewGuid():N}") : null;
+
     public string Umgebung { get; init; } = "Testing";
     public string AdminPasswort { get; init; } = "";
     public TestUhr Uhr { get; } = new();
@@ -54,8 +64,10 @@ public class TestApp : WebApplicationFactory<Program>
     {
         builder.UseEnvironment(Umgebung);
         builder.UseSetting("ErsterAdmin:Passwort", AdminPasswort);
-        builder.UseSetting("ConnectionStrings:DefaultConnection", $"Data Source={_dbPath}");
-        builder.UseSetting("Database:Provider", "Sqlite");
+        builder.UseSetting("ConnectionStrings:Sqlite", $"Data Source={_dbPath}");
+        builder.UseSetting($"ConnectionStrings:{Haupt?.Anbieter ?? "Postgres"}", Haupt?.Verbindung);
+        builder.UseSetting("Database:Provider", Haupt?.Anbieter ?? "Sqlite");
+        builder.UseSetting("Database:AbgleichSekunden", "1");
         builder.UseSetting("Email:Versand", "Aus");
         builder.ConfigureTestServices(services =>
         {
@@ -107,7 +119,10 @@ public class TestApp : WebApplicationFactory<Program>
     {
         base.Dispose(disposing);
         SqliteConnection.ClearAllPools();
-        File.Delete(_dbPath);
+        foreach (var datei in DateiBehalten ? [] : Directory.GetFiles(Path.GetTempPath(), Path.GetFileName(_dbPath) + "*"))
+        {
+            File.Delete(datei);
+        }
     }
 }
 
@@ -119,7 +134,7 @@ public partial class Browser(HttpClient client)
     public async Task<Antwort> GetAsync(string url) => await ReadAsync(await client.GetAsync(url));
 
     /// <param name="formUrl">Seite, von der das Formular stammt.</param>
-    public async Task<Antwort> PostAsync(string formUrl, string url, Dictionary<string, string>? felder = null)
+    public async Task<Antwort> PostAsync(string formUrl, string url, Dictionary<string, string>? felder = null, Action? vorDemAbsenden = null)
     {
         felder ??= [];
         var token = TokenRegex().Match((await GetAsync(formUrl)).Html);
@@ -128,6 +143,7 @@ public partial class Browser(HttpClient client)
             felder["__RequestVerificationToken"] = token.Groups[1].Value;
         }
 
+        vorDemAbsenden?.Invoke();
         return await ReadAsync(await client.PostAsync(url, new FormUrlEncodedContent(felder)));
     }
 

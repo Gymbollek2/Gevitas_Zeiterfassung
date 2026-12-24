@@ -11,6 +11,12 @@ public class SqliteDesignTimeFactory : IDesignTimeDbContextFactory<ApplicationDb
         new(new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlite("Data Source=design.db").Options);
 }
 
+public class PostgresDesignTimeFactory : IDesignTimeDbContextFactory<PostgresDbContext>
+{
+    public PostgresDbContext CreateDbContext(string[] args) =>
+        new(new DbContextOptionsBuilder<PostgresDbContext>().UseNpgsql("Host=design").Options);
+}
+
 public class SqlServerDesignTimeFactory : IDesignTimeDbContextFactory<SqlServerDbContext>
 {
     public SqlServerDbContext CreateDbContext(string[] args) =>

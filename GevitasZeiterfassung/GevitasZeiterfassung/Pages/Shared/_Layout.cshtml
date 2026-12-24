@@ -1,5 +1,7 @@
 @inject BenachrichtigungsService Benachrichtigungen
 @inject AntragsService Antraege
+@inject IConfiguration Konfiguration
+@inject GevitasZeiterfassung.Data.Datenbankstand Datenbank
 @{
     var angemeldet = User.Identity?.IsAuthenticated == true;
     var seite = Menue.Hauptseite(ViewContext.RouteData.Values["page"]?.ToString() ?? "");
@@ -34,8 +36,14 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>@ViewData["Title"] – Gevitas Zeiterfassung</title>
-    <link rel="icon" href="~/favicon.ico" />
-    <link rel="apple-touch-icon" href="~/app/icon-192.png" />
+    <meta name="description" content="Interne Zeiterfassung für Beschäftigte: stempeln, Urlaub beantragen und Konten ansehen. Zugang nur mit Konto der Personalabteilung." />
+    @if (Konfiguration["Google:Bestaetigung"] is { Length: > 0 } bestaetigung)
+    {
+        <meta name="google-site-verification" content="@bestaetigung" />
+    }
+    <link rel="icon" href="~/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="~/app/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="~/app/apple-touch-icon.png" />
     <link rel="manifest" href="~/app/manifest.webmanifest" />
     <link rel="stylesheet" href="~/css/site.css" />
     <script src="~/js/site.js" defer></script>
@@ -46,7 +54,7 @@
     @if (angemeldet)
     {
         <header class="menue">
-            <a class="logo" asp-page="/Index"><img src="~/pictures/gevitasLogo.png" width="418" height="114" alt="Gevitas Zeiterfassung, Startseite" /></a>
+            <a class="startseite" asp-page="/Index" title="Zur Startseite"><partial name="_Logo" /></a>
             <a class="knopf schlicht nur-symbol glocke" asp-page="/Benachrichtigungen" title="Benachrichtigungen" aria-label="Benachrichtigungen, @ungelesen ungelesen">
                 <svg class="i"><use href="#i-glocke" /></svg>
                 @if (ungelesen > 0)
@@ -98,6 +106,10 @@
                     <button type="button" class="knopf schlicht klein" data-kopieren="@kopieren">Passwort kopieren</button>
                 }
             </div>
+        }
+        @if (Datenbank.Notbetrieb && User.Mindestens(Rolle.Administrator))
+        {
+            <div class="hinweis nicht-drucken"><svg class="i"><use href="#i-achtung" /></svg><p><strong>Notbetrieb:</strong> Die Hauptdatenbank ist gerade nicht erreichbar. Alles funktioniert weiter und wird automatisch übertragen, sobald sie zurück ist.</p></div>
         }
         @if (TempData["Fehler"] is string fehler)
         {

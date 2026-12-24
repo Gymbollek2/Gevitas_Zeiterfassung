@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GevitasZeiterfassung.Data;
 
-/// <summary>SQLite-Variante (lokal). Für Azure SQL siehe <see cref="SqlServerDbContext"/>.</summary>
+/// <summary>SQLite-Variante: die Kopie für den Notbetrieb. Gearbeitet wird sonst mit der <see cref="Hauptdatenbank"/>.</summary>
 public class ApplicationDbContext : DbContext
 {
     public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options) : base(options)

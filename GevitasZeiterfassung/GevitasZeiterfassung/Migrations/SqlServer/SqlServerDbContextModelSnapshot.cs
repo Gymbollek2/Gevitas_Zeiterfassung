@@ -20,15 +20,36 @@ namespace GevitasZeiterfassung.Migrations.SqlServer
                 .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
-            SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
+            SqlServerModelBuilderExtensions.UseKeySequences(modelBuilder, "Sequence");
+
+            modelBuilder.HasSequence("AbwesenheitSequence");
+
+            modelBuilder.HasSequence("AntragSequence");
+
+            modelBuilder.HasSequence("BenachrichtigungSequence");
+
+            modelBuilder.HasSequence("BuchungsprotokollSequence");
+
+            modelBuilder.HasSequence("KontobuchungSequence");
+
+            modelBuilder.HasSequence("MitarbeiterSequence");
+
+            modelBuilder.HasSequence("RegelquittierungSequence");
+
+            modelBuilder.HasSequence("TagesbemerkungSequence");
+
+            modelBuilder.HasSequence("TagesberechtigungSequence");
+
+            modelBuilder.HasSequence("ZeitbuchungSequence");
 
             modelBuilder.Entity("GevitasZeiterfassung.Models.Abwesenheit", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasDefaultValueSql("NEXT VALUE FOR [AbwesenheitSequence]");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                    SqlServerPropertyBuilderExtensions.UseSequence(b.Property<int>("Id"));
 
                     b.Property<string>("ArtCode")
                         .IsRequired()
@@ -59,7 +80,12 @@ namespace GevitasZeiterfassung.Migrations.SqlServer
 
                     b.HasIndex("MitarbeiterId", "Von", "Bis");
 
-                    b.ToTable("Abwesenheiten");
+                    b.ToTable("Abwesenheiten", t =>
+                        {
+                            t.HasTrigger("aenderung_Abwesenheiten");
+                        });
+
+                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
             modelBuilder.Entity("GevitasZeiterfassung.Models.Abwesenheitsart", b =>
@@ -105,16 +131,22 @@ namespace GevitasZeiterfassung.Migrations.SqlServer
 
                     b.HasKey("Code");
 
-                    b.ToTable("Abwesenheitsarten");
+                    b.ToTable("Abwesenheitsarten", t =>
+                        {
+                            t.HasTrigger("aenderung_Abwesenheitsarten");
+                        });
+
+                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
             modelBuilder.Entity("GevitasZeiterfassung.Models.Antrag", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasDefaultValueSql("NEXT VALUE FOR [AntragSequence]");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                    SqlServerPropertyBuilderExtensions.UseSequence(b.Property<int>("Id"));
 
                     b.Property<int?>("AbwesenheitId")
                         .HasColumnType("int");
@@ -170,16 +202,22 @@ namespace GevitasZeiterfassung.Migrations.SqlServer
 
                     b.HasIndex("GenehmigerId", "Status");
 
-                    b.ToTable("Antraege");
+                    b.ToTable("Antraege", t =>
+                        {
+                            t.HasTrigger("aenderung_Antraege");
+                        });
+
+                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
             modelBuilder.Entity("GevitasZeiterfassung.Models.Benachrichtigung", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasDefaultValueSql("NEXT VALUE FOR [BenachrichtigungSequence]");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                    SqlServerPropertyBuilderExtensions.UseSequence(b.Property<int>("Id"));
 
                     b.Property<DateTime>("ErstelltAm")
                         .HasColumnType("datetime2");
@@ -208,16 +246,22 @@ namespace GevitasZeiterfassung.Migrations.SqlServer
 
                     b.HasIndex("MitarbeiterId", "Gelesen");
 
-                    b.ToTable("Benachrichtigungen");
+                    b.ToTable("Benachrichtigungen", t =>
+                        {
+                            t.HasTrigger("aenderung_Benachrichtigungen");
+                        });
+
+                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
             modelBuilder.Entity("GevitasZeiterfassung.Models.Buchungsprotokoll", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasDefaultValueSql("NEXT VALUE FOR [BuchungsprotokollSequence]");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                    SqlServerPropertyBuilderExtensions.UseSequence(b.Property<int>("Id"));
 
                     b.Property<string>("AusgefuehrtVonName")
                         .IsRequired()
@@ -246,16 +290,22 @@ namespace GevitasZeiterfassung.Migrations.SqlServer
 
                     b.HasIndex("MitarbeiterId", "Datum");
 
-                    b.ToTable("Buchungsprotokolle");
+                    b.ToTable("Buchungsprotokolle", t =>
+                        {
+                            t.HasTrigger("aenderung_Buchungsprotokolle");
+                        });
+
+                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
             modelBuilder.Entity("GevitasZeiterfassung.Models.Kontobuchung", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasDefaultValueSql("NEXT VALUE FOR [KontobuchungSequence]");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                    SqlServerPropertyBuilderExtensions.UseSequence(b.Property<int>("Id"));
 
                     b.Property<string>("Bemerkung")
                         .HasMaxLength(1000)
@@ -296,7 +346,12 @@ namespace GevitasZeiterfassung.Migrations.SqlServer
 
                     b.HasIndex("MitarbeiterId", "Datum");
 
-                    b.ToTable("Kontobuchungen");
+                    b.ToTable("Kontobuchungen", t =>
+                        {
+                            t.HasTrigger("aenderung_Kontobuchungen");
+                        });
+
+                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
             modelBuilder.Entity("GevitasZeiterfassung.Models.Mitarbeiter", b =>
@@ -304,9 +359,10 @@ namespace GevitasZeiterfassung.Migrations.SqlServer
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int")
-                        .HasColumnName("UserID");
+                        .HasColumnName("UserID")
+                        .HasDefaultValueSql("NEXT VALUE FOR [MitarbeiterSequence]");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                    SqlServerPropertyBuilderExtensions.UseSequence(b.Property<int>("Id"));
 
                     b.Property<string>("Abteilung")
                         .HasMaxLength(100)
@@ -383,16 +439,22 @@ namespace GevitasZeiterfassung.Migrations.SqlServer
 
                     b.HasIndex("VorgesetzterId");
 
-                    b.ToTable("Users", (string)null);
+                    b.ToTable("Users", null, t =>
+                        {
+                            t.HasTrigger("aenderung_Users");
+                        });
+
+                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
             modelBuilder.Entity("GevitasZeiterfassung.Models.Regelquittierung", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasDefaultValueSql("NEXT VALUE FOR [RegelquittierungSequence]");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                    SqlServerPropertyBuilderExtensions.UseSequence(b.Property<int>("Id"));
 
                     b.Property<DateOnly>("Datum")
                         .HasColumnType("date");
@@ -413,16 +475,22 @@ namespace GevitasZeiterfassung.Migrations.SqlServer
                     b.HasIndex("MitarbeiterId", "Datum", "Regelcode")
                         .IsUnique();
 
-                    b.ToTable("Regelquittierungen");
+                    b.ToTable("Regelquittierungen", t =>
+                        {
+                            t.HasTrigger("aenderung_Regelquittierungen");
+                        });
+
+                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
             modelBuilder.Entity("GevitasZeiterfassung.Models.Tagesbemerkung", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasDefaultValueSql("NEXT VALUE FOR [TagesbemerkungSequence]");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                    SqlServerPropertyBuilderExtensions.UseSequence(b.Property<int>("Id"));
 
                     b.Property<DateOnly>("Datum")
                         .HasColumnType("date");
@@ -443,16 +511,22 @@ namespace GevitasZeiterfassung.Migrations.SqlServer
                     b.HasIndex("MitarbeiterId", "Datum")
                         .IsUnique();
 
-                    b.ToTable("Tagesbemerkungen");
+                    b.ToTable("Tagesbemerkungen", t =>
+                        {
+                            t.HasTrigger("aenderung_Tagesbemerkungen");
+                        });
+
+                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
             modelBuilder.Entity("GevitasZeiterfassung.Models.Tagesberechtigung", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasDefaultValueSql("NEXT VALUE FOR [TagesberechtigungSequence]");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                    SqlServerPropertyBuilderExtensions.UseSequence(b.Property<int>("Id"));
 
                     b.Property<bool>("ArbeitNachRahmen")
                         .HasColumnType("bit");
@@ -474,7 +548,12 @@ namespace GevitasZeiterfassung.Migrations.SqlServer
                     b.HasIndex("MitarbeiterId", "Datum")
                         .IsUnique();
 
-                    b.ToTable("Tagesberechtigungen");
+                    b.ToTable("Tagesberechtigungen", t =>
+                        {
+                            t.HasTrigger("aenderung_Tagesberechtigungen");
+                        });
+
+                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
             modelBuilder.Entity("GevitasZeiterfassung.Models.Zeitbuchung", b =>
@@ -482,9 +561,10 @@ namespace GevitasZeiterfassung.Migrations.SqlServer
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int")
-                        .HasColumnName("ZeitID");
+                        .HasColumnName("ZeitID")
+                        .HasDefaultValueSql("NEXT VALUE FOR [ZeitbuchungSequence]");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                    SqlServerPropertyBuilderExtensions.UseSequence(b.Property<int>("Id"));
 
                     b.Property<int>("Art")
                         .HasColumnType("int");
@@ -518,7 +598,12 @@ namespace GevitasZeiterfassung.Migrations.SqlServer
 
                     b.HasIndex("MitarbeiterId", "Datum");
 
-                    b.ToTable("Zeits", (string)null);
+                    b.ToTable("Zeits", null, t =>
+                        {
+                            t.HasTrigger("aenderung_Zeits");
+                        });
+
+                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
             modelBuilder.Entity("GevitasZeiterfassung.Models.Abwesenheit", b =>

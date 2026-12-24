@@ -6,121 +6,40 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace GevitasZeiterfassung.Migrations.SqlServer
 {
     /// <inheritdoc />
-    public partial class RollenUndAntraege : Migration
+    public partial class Initial : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.AlterColumn<DateOnly>(
-                name: "Datum",
-                table: "Zeits",
-                type: "date",
-                nullable: false,
-                oldClrType: typeof(DateTime),
-                oldType: "datetime2");
+            migrationBuilder.CreateSequence(
+                name: "AbwesenheitSequence");
 
-            migrationBuilder.AddColumn<int>(
-                name: "Art",
-                table: "Zeits",
-                type: "int",
-                nullable: false,
-                defaultValue: 0);
+            migrationBuilder.CreateSequence(
+                name: "AntragSequence");
 
-            migrationBuilder.AddColumn<DateTime>(
-                name: "GeaendertAm",
-                table: "Zeits",
-                type: "datetime2",
-                nullable: false,
-                defaultValue: new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified));
+            migrationBuilder.CreateSequence(
+                name: "BenachrichtigungSequence");
 
-            migrationBuilder.AddColumn<string>(
-                name: "Abteilung",
-                table: "Users",
-                type: "nvarchar(100)",
-                maxLength: 100,
-                nullable: true);
+            migrationBuilder.CreateSequence(
+                name: "BuchungsprotokollSequence");
 
-            migrationBuilder.AddColumn<int>(
-                name: "AbweichenderGenehmigerId",
-                table: "Users",
-                type: "int",
-                nullable: true);
+            migrationBuilder.CreateSequence(
+                name: "KontobuchungSequence");
 
-            migrationBuilder.AddColumn<bool>(
-                name: "Aktiv",
-                table: "Users",
-                type: "bit",
-                nullable: false,
-                defaultValue: true);
+            migrationBuilder.CreateSequence(
+                name: "MitarbeiterSequence");
 
-            migrationBuilder.AddColumn<string>(
-                name: "DashboardKacheln",
-                table: "Users",
-                type: "nvarchar(200)",
-                maxLength: 200,
-                nullable: true);
+            migrationBuilder.CreateSequence(
+                name: "RegelquittierungSequence");
 
-            migrationBuilder.AddColumn<DateOnly>(
-                name: "Eintrittsdatum",
-                table: "Users",
-                type: "date",
-                nullable: false,
-                defaultValue: new DateOnly(1, 1, 1));
+            migrationBuilder.CreateSequence(
+                name: "TagesbemerkungSequence");
 
-            migrationBuilder.AddColumn<DateOnly>(
-                name: "ErfassungAb",
-                table: "Users",
-                type: "date",
-                nullable: false,
-                defaultValue: new DateOnly(1, 1, 1));
+            migrationBuilder.CreateSequence(
+                name: "TagesberechtigungSequence");
 
-            migrationBuilder.AddColumn<int>(
-                name: "Jahresurlaub",
-                table: "Users",
-                type: "int",
-                nullable: false,
-                defaultValue: 30);
-
-            migrationBuilder.AddColumn<int>(
-                name: "ResturlaubZuBeginn",
-                table: "Users",
-                type: "int",
-                nullable: true);
-
-            migrationBuilder.AddColumn<int>(
-                name: "Rolle",
-                table: "Users",
-                type: "int",
-                nullable: false,
-                defaultValue: 0);
-
-            migrationBuilder.AddColumn<int>(
-                name: "SollMinutenProTag",
-                table: "Users",
-                type: "int",
-                nullable: false,
-                defaultValue: 480);
-
-            migrationBuilder.AddColumn<int>(
-                name: "VorgesetzterId",
-                table: "Users",
-                type: "int",
-                nullable: true);
-
-            // Vorhandene Personen behalten ihre Rechte und Zeiten. Ihre Konten beginnen heute bei null.
-            // EXEC, weil SQL Server sonst schon beim Prüfen über die noch fehlenden Spalten stolpert.
-            migrationBuilder.Sql("""
-                EXEC(N'UPDATE Users SET
-                    Rolle = CASE WHEN Gruppe = ''Admin'' THEN 3 ELSE 0 END,
-                    Eintrittsdatum = DATEFROMPARTS(YEAR(GETDATE()), 1, 1),
-                    ErfassungAb = GETDATE();
-                UPDATE u SET Personalnummer = CONCAT(u.Personalnummer, ''-'', u.UserID) FROM Users AS u
-                    WHERE EXISTS (SELECT 1 FROM Users AS v WHERE v.Personalnummer = u.Personalnummer AND v.UserID < u.UserID);')
-                """);
-
-            migrationBuilder.DropColumn(
-                name: "Gruppe",
-                table: "Users");
+            migrationBuilder.CreateSequence(
+                name: "ZeitbuchungSequence");
 
             migrationBuilder.CreateTable(
                 name: "Abwesenheitsarten",
@@ -144,11 +63,78 @@ namespace GevitasZeiterfassung.Migrations.SqlServer
                 });
 
             migrationBuilder.CreateTable(
+                name: "Users",
+                columns: table => new
+                {
+                    UserID = table.Column<int>(type: "int", nullable: false, defaultValueSql: "NEXT VALUE FOR [MitarbeiterSequence]"),
+                    Personalnummer = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
+                    Nachname = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
+                    Vorname = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
+                    Abteilung = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true),
+                    Rolle = table.Column<int>(type: "int", nullable: false),
+                    VorgesetzterId = table.Column<int>(type: "int", nullable: true),
+                    AbweichenderGenehmigerId = table.Column<int>(type: "int", nullable: true),
+                    SollMinutenProTag = table.Column<int>(type: "int", nullable: false),
+                    Jahresurlaub = table.Column<int>(type: "int", nullable: false),
+                    ResturlaubZuBeginn = table.Column<int>(type: "int", nullable: true),
+                    Eintrittsdatum = table.Column<DateOnly>(type: "date", nullable: false),
+                    ErfassungAb = table.Column<DateOnly>(type: "date", nullable: false),
+                    Aktiv = table.Column<bool>(type: "bit", nullable: false),
+                    Password = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: false),
+                    PasswortAendern = table.Column<bool>(type: "bit", nullable: false),
+                    Email = table.Column<string>(type: "nvarchar(254)", maxLength: 254, nullable: true),
+                    ErinnerungAktiv = table.Column<bool>(type: "bit", nullable: false),
+                    DashboardKacheln = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_Users", x => x.UserID);
+                    table.ForeignKey(
+                        name: "FK_Users_Users_AbweichenderGenehmigerId",
+                        column: x => x.AbweichenderGenehmigerId,
+                        principalTable: "Users",
+                        principalColumn: "UserID");
+                    table.ForeignKey(
+                        name: "FK_Users_Users_VorgesetzterId",
+                        column: x => x.VorgesetzterId,
+                        principalTable: "Users",
+                        principalColumn: "UserID");
+                });
+
+            migrationBuilder.CreateTable(
+                name: "Abwesenheiten",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "int", nullable: false, defaultValueSql: "NEXT VALUE FOR [AbwesenheitSequence]"),
+                    MitarbeiterId = table.Column<int>(type: "int", nullable: false),
+                    ArtCode = table.Column<string>(type: "nvarchar(10)", nullable: false),
+                    Von = table.Column<DateOnly>(type: "date", nullable: false),
+                    Bis = table.Column<DateOnly>(type: "date", nullable: false),
+                    Status = table.Column<int>(type: "int", nullable: false),
+                    Bemerkung = table.Column<string>(type: "nvarchar(1000)", maxLength: 1000, nullable: true),
+                    ErstelltAm = table.Column<DateTime>(type: "datetime2", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_Abwesenheiten", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_Abwesenheiten_Abwesenheitsarten_ArtCode",
+                        column: x => x.ArtCode,
+                        principalTable: "Abwesenheitsarten",
+                        principalColumn: "Code");
+                    table.ForeignKey(
+                        name: "FK_Abwesenheiten_Users_MitarbeiterId",
+                        column: x => x.MitarbeiterId,
+                        principalTable: "Users",
+                        principalColumn: "UserID",
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "Benachrichtigungen",
                 columns: table => new
                 {
-                    Id = table.Column<int>(type: "int", nullable: false)
-                        .Annotation("SqlServer:Identity", "1, 1"),
+                    Id = table.Column<int>(type: "int", nullable: false, defaultValueSql: "NEXT VALUE FOR [BenachrichtigungSequence]"),
                     MitarbeiterId = table.Column<int>(type: "int", nullable: false),
                     Titel = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: false),
                     Text = table.Column<string>(type: "nvarchar(2000)", maxLength: 2000, nullable: false),
@@ -171,8 +157,7 @@ namespace GevitasZeiterfassung.Migrations.SqlServer
                 name: "Buchungsprotokolle",
                 columns: table => new
                 {
-                    Id = table.Column<int>(type: "int", nullable: false)
-                        .Annotation("SqlServer:Identity", "1, 1"),
+                    Id = table.Column<int>(type: "int", nullable: false, defaultValueSql: "NEXT VALUE FOR [BuchungsprotokollSequence]"),
                     MitarbeiterId = table.Column<int>(type: "int", nullable: false),
                     Datum = table.Column<DateOnly>(type: "date", nullable: false),
                     Details = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: false),
@@ -195,8 +180,7 @@ namespace GevitasZeiterfassung.Migrations.SqlServer
                 name: "Kontobuchungen",
                 columns: table => new
                 {
-                    Id = table.Column<int>(type: "int", nullable: false)
-                        .Annotation("SqlServer:Identity", "1, 1"),
+                    Id = table.Column<int>(type: "int", nullable: false, defaultValueSql: "NEXT VALUE FOR [KontobuchungSequence]"),
                     MitarbeiterId = table.Column<int>(type: "int", nullable: false),
                     Datum = table.Column<DateOnly>(type: "date", nullable: false),
                     Konto = table.Column<int>(type: "int", nullable: false),
@@ -223,8 +207,7 @@ namespace GevitasZeiterfassung.Migrations.SqlServer
                 name: "Regelquittierungen",
                 columns: table => new
                 {
-                    Id = table.Column<int>(type: "int", nullable: false)
-                        .Annotation("SqlServer:Identity", "1, 1"),
+                    Id = table.Column<int>(type: "int", nullable: false, defaultValueSql: "NEXT VALUE FOR [RegelquittierungSequence]"),
                     MitarbeiterId = table.Column<int>(type: "int", nullable: false),
                     Datum = table.Column<DateOnly>(type: "date", nullable: false),
                     Regelcode = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
@@ -245,8 +228,7 @@ namespace GevitasZeiterfassung.Migrations.SqlServer
                 name: "Tagesbemerkungen",
                 columns: table => new
                 {
-                    Id = table.Column<int>(type: "int", nullable: false)
-                        .Annotation("SqlServer:Identity", "1, 1"),
+                    Id = table.Column<int>(type: "int", nullable: false, defaultValueSql: "NEXT VALUE FOR [TagesbemerkungSequence]"),
                     MitarbeiterId = table.Column<int>(type: "int", nullable: false),
                     Datum = table.Column<DateOnly>(type: "date", nullable: false),
                     Text = table.Column<string>(type: "nvarchar(1000)", maxLength: 1000, nullable: false),
@@ -267,8 +249,7 @@ namespace GevitasZeiterfassung.Migrations.SqlServer
                 name: "Tagesberechtigungen",
                 columns: table => new
                 {
-                    Id = table.Column<int>(type: "int", nullable: false)
-                        .Annotation("SqlServer:Identity", "1, 1"),
+                    Id = table.Column<int>(type: "int", nullable: false, defaultValueSql: "NEXT VALUE FOR [TagesberechtigungSequence]"),
                     MitarbeiterId = table.Column<int>(type: "int", nullable: false),
                     Datum = table.Column<DateOnly>(type: "date", nullable: false),
                     ArbeitUeber10Stunden = table.Column<bool>(type: "bit", nullable: false),
@@ -287,30 +268,26 @@ namespace GevitasZeiterfassung.Migrations.SqlServer
                 });
 
             migrationBuilder.CreateTable(
-                name: "Abwesenheiten",
+                name: "Zeits",
                 columns: table => new
                 {
-                    Id = table.Column<int>(type: "int", nullable: false)
-                        .Annotation("SqlServer:Identity", "1, 1"),
-                    MitarbeiterId = table.Column<int>(type: "int", nullable: false),
-                    ArtCode = table.Column<string>(type: "nvarchar(10)", nullable: false),
-                    Von = table.Column<DateOnly>(type: "date", nullable: false),
-                    Bis = table.Column<DateOnly>(type: "date", nullable: false),
-                    Status = table.Column<int>(type: "int", nullable: false),
-                    Bemerkung = table.Column<string>(type: "nvarchar(1000)", maxLength: 1000, nullable: true),
-                    ErstelltAm = table.Column<DateTime>(type: "datetime2", nullable: false)
+                    ZeitID = table.Column<int>(type: "int", nullable: false, defaultValueSql: "NEXT VALUE FOR [ZeitbuchungSequence]"),
+                    UserID = table.Column<int>(type: "int", nullable: false),
+                    Datum = table.Column<DateOnly>(type: "date", nullable: false),
+                    Beginn = table.Column<TimeOnly>(type: "time", nullable: false),
+                    Ende = table.Column<TimeOnly>(type: "time", nullable: true),
+                    Art = table.Column<int>(type: "int", nullable: false),
+                    BeginnVonHand = table.Column<bool>(type: "bit", nullable: false),
+                    EndeVonHand = table.Column<bool>(type: "bit", nullable: false),
+                    GeaendertAm = table.Column<DateTime>(type: "datetime2", nullable: false),
+                    ErinnerungGesendet = table.Column<bool>(type: "bit", nullable: false)
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_Abwesenheiten", x => x.Id);
+                    table.PrimaryKey("PK_Zeits", x => x.ZeitID);
                     table.ForeignKey(
-                        name: "FK_Abwesenheiten_Abwesenheitsarten_ArtCode",
-                        column: x => x.ArtCode,
-                        principalTable: "Abwesenheitsarten",
-                        principalColumn: "Code");
-                    table.ForeignKey(
-                        name: "FK_Abwesenheiten_Users_MitarbeiterId",
-                        column: x => x.MitarbeiterId,
+                        name: "FK_Zeits_Users_UserID",
+                        column: x => x.UserID,
                         principalTable: "Users",
                         principalColumn: "UserID",
                         onDelete: ReferentialAction.Cascade);
@@ -320,8 +297,7 @@ namespace GevitasZeiterfassung.Migrations.SqlServer
                 name: "Antraege",
                 columns: table => new
                 {
-                    Id = table.Column<int>(type: "int", nullable: false)
-                        .Annotation("SqlServer:Identity", "1, 1"),
+                    Id = table.Column<int>(type: "int", nullable: false, defaultValueSql: "NEXT VALUE FOR [AntragSequence]"),
                     AntragstellerId = table.Column<int>(type: "int", nullable: false),
                     Art = table.Column<int>(type: "int", nullable: false),
                     Status = table.Column<int>(type: "int", nullable: false),
@@ -362,22 +338,6 @@ namespace GevitasZeiterfassung.Migrations.SqlServer
                         principalTable: "Users",
                         principalColumn: "UserID");
                 });
-
-            migrationBuilder.CreateIndex(
-                name: "IX_Users_AbweichenderGenehmigerId",
-                table: "Users",
-                column: "AbweichenderGenehmigerId");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_Users_Personalnummer",
-                table: "Users",
-                column: "Personalnummer",
-                unique: true);
-
-            migrationBuilder.CreateIndex(
-                name: "IX_Users_VorgesetzterId",
-                table: "Users",
-                column: "VorgesetzterId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_Abwesenheiten_ArtCode",
@@ -447,32 +407,31 @@ namespace GevitasZeiterfassung.Migrations.SqlServer
                 columns: new[] { "MitarbeiterId", "Datum" },
                 unique: true);
 
-            migrationBuilder.AddForeignKey(
-                name: "FK_Users_Users_AbweichenderGenehmigerId",
+            migrationBuilder.CreateIndex(
+                name: "IX_Users_AbweichenderGenehmigerId",
                 table: "Users",
-                column: "AbweichenderGenehmigerId",
-                principalTable: "Users",
-                principalColumn: "UserID");
+                column: "AbweichenderGenehmigerId");
 
-            migrationBuilder.AddForeignKey(
-                name: "FK_Users_Users_VorgesetzterId",
+            migrationBuilder.CreateIndex(
+                name: "IX_Users_Personalnummer",
                 table: "Users",
-                column: "VorgesetzterId",
-                principalTable: "Users",
-                principalColumn: "UserID");
+                column: "Personalnummer",
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Users_VorgesetzterId",
+                table: "Users",
+                column: "VorgesetzterId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Zeits_UserID_Datum",
+                table: "Zeits",
+                columns: new[] { "UserID", "Datum" });
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropForeignKey(
-                name: "FK_Users_Users_AbweichenderGenehmigerId",
-                table: "Users");
-
-            migrationBuilder.DropForeignKey(
-                name: "FK_Users_Users_VorgesetzterId",
-                table: "Users");
-
             migrationBuilder.DropTable(
                 name: "Antraege");
 
@@ -495,92 +454,46 @@ namespace GevitasZeiterfassung.Migrations.SqlServer
                 name: "Tagesberechtigungen");
 
             migrationBuilder.DropTable(
+                name: "Zeits");
+
+            migrationBuilder.DropTable(
                 name: "Abwesenheiten");
 
             migrationBuilder.DropTable(
                 name: "Abwesenheitsarten");
 
-            migrationBuilder.DropIndex(
-                name: "IX_Users_AbweichenderGenehmigerId",
-                table: "Users");
+            migrationBuilder.DropTable(
+                name: "Users");
 
-            migrationBuilder.DropIndex(
-                name: "IX_Users_Personalnummer",
-                table: "Users");
+            migrationBuilder.DropSequence(
+                name: "AbwesenheitSequence");
 
-            migrationBuilder.DropIndex(
-                name: "IX_Users_VorgesetzterId",
-                table: "Users");
+            migrationBuilder.DropSequence(
+                name: "AntragSequence");
 
-            migrationBuilder.DropColumn(
-                name: "Art",
-                table: "Zeits");
+            migrationBuilder.DropSequence(
+                name: "BenachrichtigungSequence");
 
-            migrationBuilder.DropColumn(
-                name: "GeaendertAm",
-                table: "Zeits");
+            migrationBuilder.DropSequence(
+                name: "BuchungsprotokollSequence");
 
-            migrationBuilder.DropColumn(
-                name: "Abteilung",
-                table: "Users");
+            migrationBuilder.DropSequence(
+                name: "KontobuchungSequence");
 
-            migrationBuilder.DropColumn(
-                name: "AbweichenderGenehmigerId",
-                table: "Users");
+            migrationBuilder.DropSequence(
+                name: "MitarbeiterSequence");
 
-            migrationBuilder.DropColumn(
-                name: "Aktiv",
-                table: "Users");
+            migrationBuilder.DropSequence(
+                name: "RegelquittierungSequence");
 
-            migrationBuilder.DropColumn(
-                name: "DashboardKacheln",
-                table: "Users");
+            migrationBuilder.DropSequence(
+                name: "TagesbemerkungSequence");
 
-            migrationBuilder.DropColumn(
-                name: "Eintrittsdatum",
-                table: "Users");
+            migrationBuilder.DropSequence(
+                name: "TagesberechtigungSequence");
 
-            migrationBuilder.DropColumn(
-                name: "ErfassungAb",
-                table: "Users");
-
-            migrationBuilder.DropColumn(
-                name: "Jahresurlaub",
-                table: "Users");
-
-            migrationBuilder.DropColumn(
-                name: "ResturlaubZuBeginn",
-                table: "Users");
-
-            migrationBuilder.AddColumn<string>(
-                name: "Gruppe",
-                table: "Users",
-                type: "nvarchar(50)",
-                maxLength: 50,
-                nullable: false,
-                defaultValue: "");
-
-            migrationBuilder.Sql("EXEC(N'UPDATE Users SET Gruppe = CASE WHEN Rolle = 3 THEN ''Admin'' ELSE ''Mitarbeiter'' END')");
-
-            migrationBuilder.DropColumn(
-                name: "Rolle",
-                table: "Users");
-
-            migrationBuilder.DropColumn(
-                name: "SollMinutenProTag",
-                table: "Users");
-
-            migrationBuilder.DropColumn(
-                name: "VorgesetzterId",
-                table: "Users");
-
-            migrationBuilder.AlterColumn<DateTime>(
-                name: "Datum",
-                table: "Zeits",
-                type: "datetime2",
-                nullable: false,
-                oldClrType: typeof(DateOnly),
-                oldType: "date");
+            migrationBuilder.DropSequence(
+                name: "ZeitbuchungSequence");
         }
     }
 }
