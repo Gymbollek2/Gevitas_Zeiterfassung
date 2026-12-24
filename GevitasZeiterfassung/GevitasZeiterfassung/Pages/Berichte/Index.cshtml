@@ -54,7 +54,7 @@ else
         else
         {
             <div class="rollen" tabindex="0" role="group" aria-label="@bericht.Definition.Bezeichnung">
-                <table class="bericht">
+                <table class="bericht @(bericht.Definition.Nummer == BerichtService.Monatsjournal ? null : "sortierbar")">
                     <thead>
                         <tr>
                             @foreach (var spalte in bericht.Spalten)
@@ -71,7 +71,7 @@ else
                                 {
                                     if (i == 0 && zeile.Ampel is not null)
                                     {
-                                        <td><span class="ampel @zeile.Ampel">@zeile.Zellen[i]</span></td>
+                                        <td data-wert="@(zeile.Ampel switch { "gruen" => "0", "gelb" => "1", _ => "2" })"><span class="ampel @zeile.Ampel">@zeile.Zellen[i]</span></td>
                                     }
                                     else
                                     {

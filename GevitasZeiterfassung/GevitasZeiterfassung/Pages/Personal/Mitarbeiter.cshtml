@@ -15,7 +15,7 @@
         <svg class="i"><use href="#i-suche" /></svg>
         <input type="search" placeholder="Name, Nummer, Abteilung oder Rolle suchen" aria-label="Mitarbeiter suchen" data-filter="#mitarbeiter" />
     </div>
-    <table id="mitarbeiter">
+    <table id="mitarbeiter" class="sortierbar">
         <thead>
             <tr>
                 <th scope="col">Name</th>
@@ -29,7 +29,7 @@
             @foreach (var (p, da) in Model.Mitarbeiter)
             {
                 <tr data-suchtext="@p.Nachname @p.VollerName @p.Personalnummer @p.Abteilung @p.Rolle.Text() @p.Vorgesetzter?.VollerName">
-                    <th scope="row">
+                    <th scope="row" data-wert="@p.AnzeigeName">
                         <div class="person">
                             <span class="avatar @(da ? "da" : null)" aria-hidden="true">@Format.Initialen(p.VollerName)</span>
                             <div>@p.VollerName<small>Nr. @p.Personalnummer@(p.Abteilung is null ? null : ", " + p.Abteilung)</small></div>
@@ -37,7 +37,7 @@
                     </th>
                     <td class="gruppe">@p.Rolle.Text()</td>
                     <td class="gruppe">@(p.Vorgesetzter?.VollerName ?? "–")</td>
-                    <td><span class="marke @(da ? "laeuft" : null)">@(!p.Aktiv ? "ausgeschieden" : da ? "da" : "nicht da")</span></td>
+                    <td data-wert="@(da ? "0" : p.Aktiv ? "1" : "2")"><span class="marke @(da ? "laeuft" : null)">@(!p.Aktiv ? "ausgeschieden" : da ? "da" : "nicht da")</span></td>
                     <td>
                         <div class="aktionen">
                             <a class="knopf schlicht klein" asp-page="/Zeitwirtschaft/Zeitkorrekturen" asp-route-ma="@p.Id" aria-label="Zeiten von @p.VollerName"><svg class="i"><use href="#i-kalender" /></svg>Zeiten</a>

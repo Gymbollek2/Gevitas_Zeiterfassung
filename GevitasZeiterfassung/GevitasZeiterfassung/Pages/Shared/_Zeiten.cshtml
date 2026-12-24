@@ -1,16 +1,31 @@
 @* Die Buchungen eines Tages als Liste; die laufende ist gekennzeichnet. *@
-@model (IReadOnlyList<Zeitbuchung> Buchungen, int? LaufendeId)
+@* Aenderbar: site.js macht aus einer angeklickten Uhrzeit ein Eingabefeld und speichert sie. *@
+@model (IReadOnlyList<Zeitbuchung> Buchungen, int? LaufendeId, bool Aenderbar)
+@{
+    void Zeit(Zeitbuchung b, string feld, TimeOnly? zeit)
+    {
+        var text = zeit is null ? "offen" : Zeitformat.Uhrzeit(zeit);
+        if (Model.Aenderbar)
+        {
+            <button type="button" class="zeit" data-zeit="@b.Id" data-feld="@feld" title="Zum Ändern anklicken" aria-label="@feld @text ändern">@text</button>
+        }
+        else
+        {
+            @text
+        }
+    }
+}
 <ul class="zeiten">
     @foreach (var b in Model.Buchungen)
     {
         <li>
             @if (b.Art == BuchungsArt.KrankUntertaegig)
             {
-                <span class="spanne">ab @Zeitformat.Uhrzeit(b.Beginn)</span>
+                <span class="spanne">ab @{ Zeit(b, "Beginn", b.Beginn); }</span>
             }
             else
             {
-                <span class="spanne">@Format.Spanne(b)</span>
+                <span class="spanne">@{ Zeit(b, "Beginn", b.Beginn); } – @{ Zeit(b, "Ende", b.Ende); }</span>
             }
             @if (b.EndetAmFolgetag)
             {

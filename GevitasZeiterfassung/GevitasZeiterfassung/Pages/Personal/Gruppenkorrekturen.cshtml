@@ -23,7 +23,7 @@
             <svg class="i"><use href="#i-suche" /></svg>
             <input type="search" placeholder="Name oder Abteilung suchen" aria-label="Mitarbeiter suchen" data-filter="#gruppe" />
         </div>
-        <table id="gruppe">
+        <table id="gruppe" class="sortierbar">
             <thead>
                 <tr>
                     <th scope="col">Name</th>
@@ -36,11 +36,11 @@
                 @foreach (var (person, tag) in Model.Zeilen)
                 {
                     <tr data-suchtext="@person.VollerName @person.Abteilung @person.Personalnummer">
-                        <th scope="row"><label class="haken"><input type="checkbox" name="ids" value="@person.Id" /><span>@person.VollerName<small>@person.Abteilung</small></span></label></th>
-                        <td>
+                        <th scope="row" data-wert="@person.AnzeigeName"><label class="haken"><input type="checkbox" name="ids" value="@person.Id" /><span>@person.VollerName<small>@person.Abteilung</small></span></label></th>
+                        <td data-wert="@(tag.Buchungen.Count > 0 ? Zeitformat.Uhrzeit(tag.Buchungen[0].Beginn) : "")">
                             @if (tag.Buchungen.Count > 0)
                             {
-                                <partial name="_Zeiten" model="@((tag.Buchungen, (int?)null))" />
+                                <partial name="_Zeiten" model="@((tag.Buchungen, (int?)null, false))" />
                             }
                             @if (tag.Ergebnis.Abwesenheit is { } abwesend)
                             {

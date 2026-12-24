@@ -153,6 +153,27 @@ public class RollenTests : AppTests
     }
 
     [Fact]
+    public async Task Listen_sind_deutsch_sortiert_und_lassen_sich_nach_Spalten_umsortieren()
+    {
+        foreach (var name in new[] { "Busch", "Zorn", "Böhm", "Brandt", "özil" })
+        {
+            await App.AddUserAsync(name);
+        }
+
+        await App.AddUserAsync("Personal", Rolle.Personal);
+        var hr = await App.LoginAsync("Personal");
+        foreach (var seite in new[] { "/Mitarbeiter", "/Gruppenkorrekturen?tag=2026-07-14", $"/Berichte/{BerichtService.SaldoAmpel}" })
+        {
+            var html = (await hr.GetAsync(seite)).Html;
+            var tabelle = Regex.Match(html, "<table[^>]*sortierbar.*?</table>", RegexOptions.Singleline).Value;
+            Assert.Equal(["Böhm", "Brandt", "Busch", "özil", "Personal", "Zorn"],
+                Regex.Matches(tabelle, "(?:Mia (\\S+?)<|>(\\S+), Mia<)").Select(m => m.Groups[1].Value + m.Groups[2].Value));
+        }
+
+        Assert.DoesNotContain("sortierbar", (await hr.GetAsync($"/Berichte/{BerichtService.Monatsjournal}")).Html);
+    }
+
+    [Fact]
     public async Task Namen_werden_nicht_als_HTML_ausgefuehrt()
     {
         await App.AddUserAsync("<img src=x onerror=alert(1)>");

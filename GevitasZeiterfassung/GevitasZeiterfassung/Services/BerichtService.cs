@@ -24,12 +24,13 @@ public class BerichtDaten
 /// </summary>
 public class BerichtService(KontenService konten, UrlaubService urlaub, KalenderService kalender, Uhr uhr, IOptions<ZeiterfassungOptions> optionen)
 {
+    public const int Monatsjournal = 500;
     public const int SaldoAmpel = 539;
     public const int Urlaubsuebersicht = 542;
 
     public static readonly IReadOnlyList<BerichtDefinition> Definitionen =
     [
-        new(500, "Monatsjournal", "Alle Buchungen und Tageswerte eines Zeitraums", NurSalden: false, MitZeitraum: true),
+        new(Monatsjournal, "Monatsjournal", "Alle Buchungen und Tageswerte eines Zeitraums", NurSalden: false, MitZeitraum: true),
         new(SaldoAmpel, "Saldo-Ampel", "Kontostände mit Ampel (eigene bzw. Team)", NurSalden: true, MitZeitraum: false),
         new(540, "Pausenabzug", "Tage mit automatisch ergänzten Pausen", NurSalden: false, MitZeitraum: true),
         new(Urlaubsuebersicht, "Urlaubsübersicht", "Anspruch, Übertrag, genommener und geplanter Urlaub", NurSalden: true, MitZeitraum: false),

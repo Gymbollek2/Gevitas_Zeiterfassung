@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.RegularExpressions;
 using GevitasZeiterfassung.Models;
 using GevitasZeiterfassung.Services;
 using Microsoft.EntityFrameworkCore;
@@ -74,6 +75,40 @@ public class ZeitkorrekturTests : AppTests
         Assert.Equal(("m1@example.com", "Deine Zeiten vom 14.07.2026 wurden geändert"), (mail.An, mail.Betreff));
         Assert.Contains("Hinzugefügt: 08:00 – 15:00", mail.Text);
         Assert.Contains("Laut Anruf", mail.Text);
+    }
+
+    [Fact]
+    public async Task Einzelne_Uhrzeit_laesst_sich_direkt_in_der_Monatsliste_aendern()
+    {
+        var id = await App.AddUserAsync("m1");
+        var anderer = await App.AddUserAsync("m2");
+        await AddZeitAsync(id, new DateOnly(2026, 7, 1), "08:00", "12:00");
+        await AddZeitAsync(id, new DateOnly(2026, 7, 14), "08:00", "12:00");
+        await AddZeitAsync(id, new DateOnly(2026, 7, 14), "13:00", "16:00");
+        await AddZeitAsync(anderer, new DateOnly(2026, 7, 14), "08:00", "12:00");
+        var buchungen = await App.WithDbAsync(db => db.Zeitbuchungen.AsNoTracking().OrderBy(b => b.Id).Select(b => b.Id).ToListAsync());
+        var browser = await App.LoginAsync("m1");
+        async Task<string> Aendern(int buchung, bool ende, string zeit, string mehr = "") =>
+            (await browser.PostAsync("/Zeitkorrekturen", $"/Zeitkorrekturen?handler=Zeit{mehr}", new() { ["id"] = $"{buchung}", ["ende"] = $"{ende}", ["zeit"] = zeit })).Html;
+
+        // Anklickbar ist nur, was die Person noch ändern darf.
+        var seite = (await browser.GetAsync("/Zeitkorrekturen")).Html;
+        Assert.Contains($"data-zeit=\"{buchungen[1]}\" data-feld=\"Ende\"", seite);
+        Assert.DoesNotContain($"data-zeit=\"{buchungen[0]}\"", seite);
+
+        Assert.Contains("\"erfolg\":true", await Aendern(buchungen[2], true, "17:15"));
+        Assert.Contains("\"erfolg\":true", await Aendern(buchungen[1], false, "07:30"));
+        Assert.Contains("überschneiden sich", Regex.Unescape(await Aendern(buchungen[1], true, "13:30")));
+        Assert.Contains("höchstens 9 Tage", Regex.Unescape(await Aendern(buchungen[0], true, "13:00")));
+        Assert.Contains("Bitte trage ein Ende ein", await Aendern(buchungen[1], true, ""));
+        Assert.Contains("prüfe die Uhrzeit", Regex.Unescape(await Aendern(buchungen[1], true, "25:99")));
+        Assert.Contains("gibt es nicht mehr", await Aendern(buchungen[3], true, "13:00"));
+        Assert.DoesNotContain("erfolg", await Aendern(buchungen[3], true, "13:00", $"&ma={anderer}"));
+
+        Assert.Equal(["08:00–12:00", "07:30–12:00", "13:00–17:15", "08:00–12:00"], await App.WithDbAsync(async db =>
+            (await db.Zeitbuchungen.OrderBy(b => b.Id).ToListAsync()).Select(b => $"{b.Beginn:HH:mm}–{b.Ende:HH:mm}")));
+        Assert.Equal(["Geändert: 13:00 – 16:00 → 13:00 – 17:15", "Geändert: 08:00 – 12:00 → 07:30 – 12:00"],
+            (await App.MitAsync((BuchungsService s) => s.VerlaufAsync(id, new DateOnly(2026, 7, 14)))).Select(v => v.Details));
     }
 
     [Fact]

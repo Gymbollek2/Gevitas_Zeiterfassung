@@ -18,7 +18,7 @@
         }
         else
         {
-            <partial name="_Zeiten" model="@((tag.Buchungen, Model.Stempeluhr.Offen?.Id))" />
+            <partial name="_Zeiten" model="@((tag.Buchungen, Model.Stempeluhr.Offen?.Id, false))" />
         }
     </section>
     <section class="karte stapel">

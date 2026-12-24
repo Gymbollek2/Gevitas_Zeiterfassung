@@ -146,7 +146,7 @@ document.querySelectorAll('[data-alle]').forEach(alle => {
 });
 
 // Zeiten eines Tages: Zeilen ergänzen und vor dem Speichern zeigen, was sich ändert
-document.querySelectorAll('[data-zeilen]').forEach(formular => {
+function zeilenVorbereiten(formular) {
     const liste = formular.querySelector('.zeilen');
     const dialog = formular.querySelector('dialog');
     const zeilen = () => [...liste.querySelectorAll('.zeile:not(.kopf)')];
@@ -183,7 +183,135 @@ document.querySelectorAll('[data-zeilen]').forEach(formular => {
         }));
         dialog.showModal();
     });
+}
+document.querySelectorAll('[data-zeilen]').forEach(zeilenVorbereiten);
+
+// Uhrzeit in der Monatsliste anklicken: Genau dort erscheint ein Eingabefeld.
+// Eingabetaste oder Klick daneben speichert, Esc bricht ab.
+document.addEventListener('click', event => {
+    const knopf = event.target.closest('button[data-zeit]');
+    if (!knopf) {
+        return;
+    }
+    const alt = /\d/.test(knopf.textContent) ? knopf.textContent.trim() : '';
+    const platz = Object.assign(document.createElement('span'), { className: 'zeitfeld' });
+    const feld = Object.assign(document.createElement('input'), { type: 'time', value: alt, title: 'Eingabetaste speichert, Esc bricht ab' });
+    feld.setAttribute('aria-label', knopf.dataset.feld);
+    Object.assign(platz.dataset, { zeit: knopf.dataset.zeit, feld: knopf.dataset.feld });
+    platz.append(feld);
+    knopf.replaceWith(platz);
+    feld.focus();
+    if (matchMedia('(pointer: coarse)').matches) {
+        feld.showPicker?.();
+    }
+
+    // Beim Entfernen verliert das Feld den Fokus und würde sonst noch einmal speichern.
+    let [beschaeftigt, abgelehnt] = [false, null];
+    const beenden = () => {
+        const fokus = document.activeElement === feld;
+        beschaeftigt = true;
+        platz.replaceWith(knopf);
+        if (fokus) {
+            knopf.focus({ preventScroll: true });
+        }
+    };
+    const fehler = text => {
+        platz.querySelector('[role=alert]')?.remove();
+        const hinweis = Object.assign(document.createElement('span'), { textContent: text });
+        hinweis.setAttribute('role', 'alert');
+        platz.append(hinweis);
+        [beschaeftigt, abgelehnt] = [false, feld.value];
+        feld.focus();
+    };
+    const speichern = async () => {
+        if (beschaeftigt) {
+            return;
+        }
+        if (feld.value === alt && !feld.validity.badInput) {
+            beenden();
+            return;
+        }
+        if (!feld.value) {
+            fehler('Bitte gib eine vollständige Uhrzeit ein.');
+            return;
+        }
+        beschaeftigt = true;
+        const daten = new URLSearchParams({
+            id: knopf.dataset.zeit, ende: knopf.dataset.feld === 'Ende', zeit: feld.value,
+            __RequestVerificationToken: document.querySelector('[name=__RequestVerificationToken]').value
+        });
+        try {
+            const antwort = await fetch(document.getElementById('monat').dataset.zeitUrl, { method: 'POST', body: daten });
+            if (!antwort.headers.get('content-type')?.includes('json')) {
+                location.reload(); // zum Beispiel inzwischen abgemeldet
+                return;
+            }
+            const { erfolg, meldung } = await antwort.json();
+            if (erfolg) {
+                await monatAktualisieren(knopf);
+            } else {
+                fehler(meldung);
+            }
+        } catch {
+            fehler('Das hat nicht geklappt. Bitte prüfe deine Verbindung und versuche es noch einmal.');
+        }
+    };
+    feld.addEventListener('keydown', e => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            speichern();
+        } else if (e.key === 'Escape') {
+            beenden();
+        }
+    });
+    feld.addEventListener('blur', () => {
+        if (document.hasFocus() && !beschaeftigt && !('ersetzt' in platz.dataset)) {
+            // Wer nach einer Fehlermeldung einfach weitergeht, will die Änderung nicht mehr.
+            abgelehnt !== null && feld.value === abgelehnt ? beenden() : speichern();
+        }
+    });
 });
+
+// Nach dem Speichern nur die Teile austauschen, deren Zahlen sich ändern. Die Seite springt dadurch nicht.
+async function monatAktualisieren(geaendert) {
+    const adresse = new URL(location);
+    adresse.searchParams.delete('handler');
+    const neu = new DOMParser().parseFromString(await (await fetch(adresse)).text(), 'text/html');
+    const knopf = ({ zeit, feld }) => document.querySelector(`button[data-zeit="${zeit}"][data-feld="${feld}"]`);
+
+    // Wurde inzwischen schon die nächste Uhrzeit angeklickt, bleibt sie offen.
+    const naechstes = [...document.querySelectorAll('.zeitfeld')]
+        .find(({ dataset: d }) => d.zeit !== geaendert.dataset.zeit || d.feld !== geaendert.dataset.feld);
+    const getippt = naechstes?.querySelector('input').value;
+    if (naechstes) {
+        naechstes.dataset.ersetzt = '';
+    }
+
+    const [tagAlt, tagNeu] = [document.getElementById('tag'), neu.getElementById('tag')];
+    if (tagAlt && tagNeu) {
+        const formular = tagAlt.querySelector('[data-zeilen]');
+        const angefangen = formular && [...formular.elements].some(e =>
+            ('defaultValue' in e && e.value !== e.defaultValue) || e.checked !== e.defaultChecked || e.selectedOptions?.[0]?.defaultSelected === false);
+        if (angefangen) {
+            const zahlen = tagNeu.querySelectorAll('.rechnung');
+            tagAlt.querySelectorAll('.rechnung').forEach((liste, i) => zahlen[i] && liste.replaceWith(zahlen[i]));
+        } else {
+            const offen = [...tagAlt.querySelectorAll('.klappen details')].map(d => d.open);
+            tagNeu.querySelectorAll('.klappen details').forEach((d, i) => d.open = offen[i] ?? d.open);
+            tagAlt.replaceWith(tagNeu);
+            tagNeu.querySelectorAll('[data-zeilen]').forEach(zeilenVorbereiten);
+        }
+    }
+    document.getElementById('monat').replaceWith(neu.getElementById('monat'));
+
+    knopf(geaendert.dataset)?.classList.add('gespeichert');
+    if (naechstes) {
+        knopf(naechstes.dataset)?.click();
+        document.activeElement.value = getippt;
+    } else {
+        knopf(geaendert.dataset)?.focus({ preventScroll: true });
+    }
+}
 
 // Zeitraum im Kalender anklicken: erster Klick Beginn, zweiter Klick Ende
 document.querySelectorAll('[data-kalender]').forEach(kalender => {
@@ -224,6 +352,67 @@ document.querySelectorAll('[data-filter]').forEach(suche => {
         zeilen.forEach(z => z.hidden = !z.dataset.suchtext.toLowerCase().includes(text));
         document.querySelector('[data-filter-leer]').hidden = zeilen.some(z => !z.hidden);
     });
+});
+
+// Tabellen sortieren: Klick auf die Überschrift, noch ein Klick dreht die Reihenfolge um
+const alphabet = new Intl.Collator('de', { numeric: true, sensitivity: 'base' });
+
+// Daten, Stunden und Zahlen als Zahl, alles andere als Text. data-wert geht vor, wenn der Text zum Sortieren nicht taugt.
+function sortierwert(zelle) {
+    const text = zelle.dataset.wert ?? zelle.textContent.replace(/\u2060/g, '').trim();
+    const datum = text.match(/(\d\d)\.(\d\d)\.(\d{4})/);
+    if (datum) {
+        return +(datum[3] + datum[2] + datum[1]);
+    }
+    const dauer = text.match(/^([-−+]?)(\d+):(\d\d)$/);
+    if (dauer) {
+        return (/[-−]/.test(dauer[1]) ? -1 : 1) * (+dauer[2] * 60 + +dauer[3]);
+    }
+    return /^[-−+]?\d+(,\d+)?$/.test(text) ? +text.replace('−', '-').replace(',', '.') : text === '–' ? '' : text;
+}
+
+document.querySelectorAll('table.sortierbar').forEach(tabelle => {
+    const inhalt = tabelle.tBodies[0];
+    const koepfe = [...tabelle.tHead.rows[0].cells];
+    const merker = `sortierung:${location.pathname}`;
+
+    function sortieren(spalte, richtung) {
+        const zeilen = [...inhalt.rows].map(zeile => [sortierwert(zeile.cells[spalte]), zeile]);
+        zeilen.sort(([a], [b]) => {
+            // Leere Felder stehen in beiden Richtungen unten.
+            if (a === '' || b === '') {
+                return (a === '') - (b === '');
+            }
+            const [zahlA, zahlB] = [typeof a === 'number', typeof b === 'number'];
+            return richtung * (zahlA && zahlB ? a - b : zahlA === zahlB ? alphabet.compare(a, b) : zahlB - zahlA);
+        });
+        inhalt.append(...zeilen.map(([, zeile]) => zeile));
+        koepfe.forEach(kopf => kopf.removeAttribute('aria-sort'));
+        koepfe[spalte].setAttribute('aria-sort', richtung > 0 ? 'ascending' : 'descending');
+    }
+
+    koepfe.forEach((kopf, spalte) => {
+        if (kopf.querySelector('.nur-vorlesen')) {
+            return;
+        }
+        const knopf = document.createElement('button');
+        knopf.type = 'button';
+        knopf.className = 'sortieren';
+        knopf.title = 'Nach dieser Spalte sortieren';
+        knopf.append(...kopf.childNodes);
+        kopf.append(knopf);
+        knopf.addEventListener('click', () => {
+            const richtung = kopf.getAttribute('aria-sort') === 'ascending' ? -1 : 1;
+            sortieren(spalte, richtung);
+            sessionStorage.setItem(merker, `${spalte} ${richtung}`);
+        });
+    });
+
+    // Nach dem Bearbeiten eines Eintrags soll die Liste wieder so aussehen wie vorher.
+    const [spalte, richtung] = (sessionStorage.getItem(merker) ?? '').split(' ').map(Number);
+    if (richtung && koepfe[spalte]) {
+        sortieren(spalte, richtung);
+    }
 });
 
 // Passwort ein- und ausblenden

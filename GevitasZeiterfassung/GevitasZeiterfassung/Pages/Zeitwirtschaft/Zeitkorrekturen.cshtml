@@ -22,7 +22,7 @@
 {
     <partial name="_Tag" model="Model" />
 }
-<section class="karte stapel">
+<section class="karte stapel" id="monat" data-zeit-url="@Url.Page("/Zeitwirtschaft/Zeitkorrekturen", "Zeit", new { ma = Model.Fremd })">
     <div class="kopfzeile">
         <h2>@Format.Monat(Model.Monatsbeginn)</h2>
         <partial name="_Monatswahl" model="new MonatswahlModel(Model.Monatsbeginn, Model.Fremd)" />
@@ -58,7 +58,7 @@
                     <td>
                         @if (tag.Buchungen.Count > 0)
                         {
-                            <partial name="_Zeiten" model="@((tag.Buchungen, Model.LaufendeId))" />
+                            <partial name="_Zeiten" model="@((tag.Buchungen, Model.LaufendeId, Model.IstBearbeitbar(tag.Datum)))" />
                         }
                         @if (e.Abwesenheit is { } abwesend)
                         {

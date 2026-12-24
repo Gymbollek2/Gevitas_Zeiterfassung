@@ -80,7 +80,7 @@
             {
                 if (tag.Buchungen.Count > 0)
                 {
-                    <partial name="_Zeiten" model="@((tag.Buchungen, Model.LaufendeId))" />
+                    <partial name="_Zeiten" model="@((tag.Buchungen, Model.LaufendeId, false))" />
                 }
                 <p class="leise">@(tag.IstZukunft
                     ? "Zeiten kannst du erst eintragen, wenn der Tag da ist."

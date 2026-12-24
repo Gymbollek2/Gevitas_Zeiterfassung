@@ -35,6 +35,8 @@ public class ZeitkorrekturenModel(
 
     private bool OhneZeitgrenze => User.Mindestens(Rolle.Personal);
 
+    public bool IstBearbeitbar(DateOnly datum) => buchungen.IstBearbeitbar(datum, OhneZeitgrenze);
+
     public async Task<IActionResult> OnGetAsync()
     {
         if (!await PersonLadenAsync(Rolle.Personal))
@@ -68,6 +70,14 @@ public class ZeitkorrekturenModel(
         Zeilen = zeilen;
         return Page();
     }
+
+    /// <summary>Eine einzelne Uhrzeit, direkt in der Monatsliste geändert. site.js zeigt die Antwort an und lädt die Liste neu.</summary>
+    public async Task<IActionResult> OnPostZeitAsync(int id, bool ende, TimeOnly? zeit) =>
+        await PersonLadenAsync(Rolle.Personal)
+            ? new JsonResult(ModelState.IsValid
+                ? await buchungen.UhrzeitAendernAsync(Person.Id, id, ende, zeit, User.GetUserId(), OhneZeitgrenze)
+                : Ergebnis.Fehler("Bitte prüfe die Uhrzeit."))
+            : Forbid();
 
     public async Task<IActionResult> OnPostBemerkungAsync(string? text) =>
         Tag is { } tag && await PersonLadenAsync(Rolle.Personal)
@@ -120,7 +130,7 @@ public class ZeitkorrekturenModel(
         }
 
         Auswahl = Tage.Single(a => a.Datum == tag);
-        Bearbeitbar = buchungen.IstBearbeitbar(tag, OhneZeitgrenze);
+        Bearbeitbar = IstBearbeitbar(tag);
         Verlauf = await buchungen.VerlaufAsync(Person.Id, tag);
         Freigaben = await antraege.FreigabenAsync(Person.Id, tag);
         UebertragMoeglich = IstSelbst && tag == Heute && antraege.UebertragMoeglich;

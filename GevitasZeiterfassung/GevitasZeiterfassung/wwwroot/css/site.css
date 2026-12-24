@@ -378,6 +378,11 @@ dialog .knopfreihe { display: flex; justify-content: flex-end; gap: .6rem; }
 table { width: 100%; border-collapse: collapse; }
 th, td { padding: .85rem .6rem; border-bottom: 1px solid var(--rand); text-align: left; vertical-align: middle; }
 thead th { padding-block: .4rem; color: var(--leise); font-size: .85rem; font-weight: 600; }
+.sortieren { display: inline-flex; align-items: center; gap: .35rem; padding: .3rem 0; border: 0; background: none; color: inherit; font: inherit; white-space: nowrap; cursor: pointer; }
+.sortieren::after { content: "↕" / ""; opacity: .5; }
+.sortieren:hover, [aria-sort] .sortieren { color: var(--akzent); }
+[aria-sort] .sortieren::after { content: "↑" / ""; opacity: 1; }
+[aria-sort=descending] .sortieren::after { content: "↓" / ""; }
 tbody th { font-weight: 600; white-space: nowrap; }
 tbody tr:last-child > * { border-bottom: 0; }
 tbody tr:hover { background: var(--flaeche-2); }
@@ -389,6 +394,16 @@ tbody tr:hover { background: var(--flaeche-2); }
 .zeiten li { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem .5rem; }
 .spanne { white-space: nowrap; }
 
+/* Uhrzeiten der Monatsliste: Beim Klick wird daraus an derselben Stelle ein Eingabefeld, ohne dass etwas verrutscht. */
+button.zeit { margin: -.2rem 0; padding: .2rem 0; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; font-variant-numeric: inherit; letter-spacing: inherit; cursor: text; }
+button.zeit:hover { background: var(--akzent-zart); color: var(--akzent-stark); }
+button.zeit.gespeichert { animation: gespeichert 1.6s ease-out; }
+.zeitfeld { position: relative; display: inline-block; margin: -.2rem calc(-.3rem - 1px); }
+.zeitfeld input { width: calc(5ch + .9rem); min-height: 0; height: calc(1lh + .4rem); padding: 0 .3rem; border-radius: 6px; font-variant-numeric: inherit; letter-spacing: inherit; }
+.zeitfeld input::-webkit-calendar-picker-indicator { display: none; }
+.zeitfeld input::-webkit-datetime-edit { padding: 0; }
+.zeitfeld [role=alert] { position: absolute; top: calc(100% + .35rem); left: 0; z-index: 4; width: max-content; max-width: min(19rem, 60vw); padding: .5rem .75rem; border-radius: 10px; background: var(--rot); color: var(--flaeche); font-size: .875rem; font-weight: 550; line-height: 1.4; white-space: normal; }
+@keyframes gespeichert { from { background: #5ff0ae99; } }
 .tagesband { width: 34%; }
 .tagesband svg { display: block; width: 100%; height: 12px; }
 .tagesband .bahn { fill: var(--akzent-zart); }
@@ -549,13 +564,15 @@ tbody tr:hover { background: var(--flaeche-2); }
     .felder.zwei { gap: .7rem; }
     .felder.zwei input { padding-inline: .6rem; }
 
-    :is(#mitarbeiter, #gruppe) thead { display: none; }
-    :is(#mitarbeiter, #gruppe) tr { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: .7rem; padding: 1rem 0; border-bottom: 1px solid var(--rand); }
+    :is(#mitarbeiter, #gruppe) :is(thead, tbody) { display: block; }
+    :is(#mitarbeiter, #gruppe) thead tr { display: flex; gap: 1.5rem; padding: 0 0 .5rem; }
+    :is(#mitarbeiter, #gruppe) thead th:last-child { display: none; }
+    :is(#mitarbeiter, #gruppe) tbody tr { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: .7rem; padding: 1rem 0; border-bottom: 1px solid var(--rand); }
     :is(#mitarbeiter, #gruppe) tr:last-child { border-bottom: 0; }
     :is(#mitarbeiter, #gruppe) :is(th, td) { padding: 0; border: 0; white-space: normal; }
     #mitarbeiter td:last-child { grid-column: 1 / -1; }
     #mitarbeiter .aktionen .knopf { flex: 1; min-height: 2.75rem; }
-    #gruppe tr { grid-template-columns: 1fr auto auto; }
+    #gruppe tbody tr { grid-template-columns: 1fr auto auto; }
     #gruppe th { grid-column: 1 / -1; }
     #gruppe td:nth-child(2) { padding-left: 1.85rem; }
 
@@ -601,6 +618,7 @@ tbody tr:hover { background: var(--flaeche-2); }
     .karte { padding: 0; border: 0; box-shadow: none; }
     .rollen { overflow: visible; }
     .bericht { font-size: .8rem; }
+    .sortieren::after { content: none !important; }
     tr { break-inside: avoid; }
     * { print-color-adjust: exact; }
 }

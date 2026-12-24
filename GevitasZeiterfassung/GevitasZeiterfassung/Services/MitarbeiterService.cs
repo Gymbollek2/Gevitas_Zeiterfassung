@@ -8,8 +8,14 @@ namespace GevitasZeiterfassung.Services;
 /// <summary>Stammdaten, Rollen und die Frage, wer wessen Daten sehen darf.</summary>
 public class MitarbeiterService(ApplicationDbContext db, Uhr uhr, UserService users, BenachrichtigungsService benachrichtigungen, AntragsService antraege)
 {
-    public Task<List<Mitarbeiter>> AktiveAsync() =>
-        db.Mitarbeiter.AsNoTracking().Where(m => m.Aktiv).OrderBy(m => m.Nachname).ThenBy(m => m.Vorname).ToListAsync();
+    private static readonly StringComparer Alphabet = StringComparer.Create(Zeitformat.Deutsch, ignoreCase: true);
+
+    public async Task<List<Mitarbeiter>> AktiveAsync() =>
+        NachNamen(await db.Mitarbeiter.AsNoTracking().Where(m => m.Aktiv).ToListAsync());
+
+    /// <summary>Nicht in der Datenbank sortieren: SQLite stellt Umlaute ans Ende, also „Böhm“ hinter „Busch“.</summary>
+    public static List<Mitarbeiter> NachNamen(IEnumerable<Mitarbeiter> personen) =>
+        [.. personen.OrderByDescending(m => m.Aktiv).ThenBy(m => m.Nachname, Alphabet).ThenBy(m => m.Vorname, Alphabet)];
 
     /// <summary>Alle direkt und indirekt Unterstellten.</summary>
     public async Task<List<Mitarbeiter>> UnterstellteAsync(int fuehrungskraftId)

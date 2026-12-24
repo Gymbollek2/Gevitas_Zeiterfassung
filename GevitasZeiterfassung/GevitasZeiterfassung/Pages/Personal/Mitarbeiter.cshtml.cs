@@ -18,8 +18,7 @@ public class MitarbeiterModel(ApplicationDbContext db, Uhr uhr, IOptions<Zeiterf
         var offene = await db.Zeitbuchungen.AsNoTracking().Where(b => b.Ende == null && b.Datum >= gestern).ToListAsync();
         var anwesend = offene.Where(b => b.Laeuft(uhr.Jetzt, options.Value.MaximaleSchicht)).Select(b => b.MitarbeiterId).ToHashSet();
 
-        var personen = await db.Mitarbeiter.AsNoTracking().Include(m => m.Vorgesetzter)
-            .OrderByDescending(m => m.Aktiv).ThenBy(m => m.Nachname).ThenBy(m => m.Vorname).ToListAsync();
+        var personen = MitarbeiterService.NachNamen(await db.Mitarbeiter.AsNoTracking().Include(m => m.Vorgesetzter).ToListAsync());
         Mitarbeiter = personen.Select(p => (p, anwesend.Contains(p.Id))).ToList();
     }
 }
