@@ -1,0 +1,34 @@
+@page "/Antraege/Genehmigen"
+@model GevitasZeiterfassung.Pages.Team.GenehmigenModel
+@{
+    ViewData["Title"] = "Anträge genehmigen";
+    ViewData["MitPerson"] = true;
+}
+<h1>Anträge</h1>
+<partial name="_Antragsfilter" model="Model" />
+<section class="karte">
+    @if (Model.Antraege.Count == 0)
+    {
+        <p class="leer"><svg class="i"><use href="#i-ok" /></svg>@(Model.Filter == AntragsFilter.Offen ? "Alles erledigt, kein Antrag wartet auf dich." : "Hier gibt es keine Anträge.")</p>
+    }
+    else
+    {
+        <ul class="eintraege">
+            @foreach (var a in Model.Antraege)
+            {
+                <li>
+                    <partial name="_Antrag" model="a" view-data="ViewData" />
+                    @if (a.Status == AntragsStatus.Offen && AntragsService.DarfEntscheiden(a, User.GetUserId(), User.GetRolle()))
+                    {
+                        <form method="post" class="entscheidung" asp-route-id="@a.Id" asp-route-filter="@Model.Filter" asp-route-ab="@Model.Ab">
+                            <input name="bemerkung" maxlength="1000" placeholder="Bemerkung, bei Ablehnung nötig" aria-label="Bemerkung zum Antrag von @a.Antragsteller!.VollerName" autocomplete="off" />
+                            <button type="submit" class="knopf klein" name="genehmigen" value="true">Genehmigen</button>
+                            <button type="submit" class="knopf gefahr klein" name="genehmigen" value="false" data-pflicht="bemerkung">Ablehnen</button>
+                            <a class="knopf schlicht klein" asp-page="/Team/Gruppenkalender" asp-route-monat="@Format.MonatIso(a.Von)">Im Kalender</a>
+                        </form>
+                    }
+                </li>
+            }
+        </ul>
+    }
+</section>

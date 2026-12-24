@@ -1,0 +1,70 @@
+@page
+@model EinstellungenModel
+@{
+    ViewData["Title"] = "Einstellungen";
+    var design = Request.Cookies["design"] ?? "";
+    var farbe = Request.Cookies["farbe"] ?? "blau";
+}
+<h1>Einstellungen</h1>
+@if (Model.PasswortAendern)
+{
+    <div class="hinweis" role="status"><svg class="i"><use href="#i-schloss" /></svg><p>Willkommen! Bitte lege zuerst ein eigenes Passwort fest, dann kannst du loslegen.</p></div>
+}
+<div class="spalten">
+    @if (!Model.PasswortAendern)
+    {
+        <div class="spalte">
+            <section class="karte stapel">
+                <h2>Aussehen</h2>
+                <fieldset class="farben" aria-label="Farbwelt">
+                    @foreach (var (wert, name) in new[] { ("blau", "Gevitas"), ("violett", "Violett"), ("pink", "Beere"), ("gruen", "Wald") })
+                    {
+                        <label><input type="radio" name="farbe" value="@wert" checked="@(farbe == wert)" /><span data-farbe="@wert"></span>@name</label>
+                    }
+                </fieldset>
+                <fieldset class="auswahl" aria-label="Helligkeit">
+                    @foreach (var (wert, name, symbol) in new[] { ("", "Auto", "geraet"), ("hell", "Hell", "sonne"), ("dunkel", "Dunkel", "mond") })
+                    {
+                        <label><input type="radio" name="design" value="@wert" checked="@(design == wert)" /><svg class="i"><use href="#i-@symbol" /></svg>@name</label>
+                    }
+                </fieldset>
+                <small>Gilt für dieses Gerät.<span class="nur-breit"> Tipp: <kbd>Strg</kbd> <kbd>K</kbd> öffnet überall die Schnellbefehle.</span></small>
+            </section>
+            <section class="karte">
+                <form method="post" asp-page-handler="Benachrichtigungen" class="stapel">
+                    <h2>Benachrichtigungen</h2>
+                    <div class="feld">
+                        <label for="email">E-Mail-Adresse</label>
+                        <input id="email" name="email" type="email" maxlength="254" value="@Model.Email" autocomplete="email" aria-describedby="email-hilfe" />
+                        <small id="email-hilfe">Hierhin schicken wir dir alles, was auch bei der Glocke steht.</small>
+                    </div>
+                    <label class="schalter">Erinnere mich, wenn ich das Ausstempeln vergesse<input type="checkbox" role="switch" name="erinnerung" value="true" checked="@Model.ErinnerungAktiv" /></label>
+                    <button type="submit" class="knopf">Speichern</button>
+                </form>
+            </section>
+        </div>
+    }
+    <section class="karte">
+        <form method="post" asp-page-handler="Passwort" class="stapel">
+            <h2>Passwort ändern</h2>
+            <partial name="_Fehler" />
+            <div class="feld">
+                <label for="aktuell">Aktuelles Passwort</label>
+                <input id="aktuell" name="aktuell" type="password" autocomplete="current-password" required />
+            </div>
+            <div class="feld">
+                <label for="neu">Neues Passwort</label>
+                <div class="mit-symbol">
+                    <input id="neu" name="neu" type="password" autocomplete="new-password" minlength="@UserService.MinPasswordLength" aria-describedby="neu-hilfe" required />
+                    <button type="button" data-zeigen="neu" aria-pressed="false" aria-label="Neues Passwort anzeigen"><svg class="i"><use href="#i-auge" /></svg></button>
+                </div>
+                <small id="neu-hilfe">Mindestens @UserService.MinPasswordLength Zeichen</small>
+            </div>
+            <div class="feld">
+                <label for="wiederholung">Neues Passwort wiederholen</label>
+                <input id="wiederholung" name="wiederholung" type="password" autocomplete="new-password" required />
+            </div>
+            <button type="submit" class="knopf">Passwort ändern</button>
+        </form>
+    </section>
+</div>

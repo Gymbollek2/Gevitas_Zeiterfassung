@@ -1,0 +1,150 @@
+@inject BenachrichtigungsService Benachrichtigungen
+@inject AntragsService Antraege
+@{
+    var angemeldet = User.Identity?.IsAuthenticated == true;
+    var seite = Menue.Hauptseite(ViewContext.RouteData.Values["page"]?.ToString() ?? "");
+    var (ungelesen, zuGenehmigen) = (0, 0);
+
+    // Auf der Fehlerseite nicht zählen: Ist die Datenbank weg, soll wenigstens sie noch erscheinen.
+    if (angemeldet && seite != "/Error")
+    {
+        ungelesen = await Benachrichtigungen.UngeleseneAsync(User.GetUserId());
+        zuGenehmigen = await Antraege.AnzahlZuGenehmigenAsync(User.GetUserId(), User.GetRolle());
+    }
+
+    async Task Link(Menuepunkt punkt, string? text = null)
+    {
+        if (User.Mindestens(punkt.Ab))
+        {
+            // Leere Werte, damit nicht die Nummer der gerade offenen Seite im Link landet.
+            <a asp-page="@punkt.Seite" asp-route-nummer="" asp-route-id="" aria-current="@(punkt.Seite == seite ? "page" : null)">
+                <svg class="i"><use href="#i-@punkt.Symbol" /></svg>@(text ?? punkt.Text)
+                @if (punkt == Menue.Antraege && zuGenehmigen > 0)
+                {
+                    <span class="anzahl" title="Warten auf deine Entscheidung">@zuGenehmigen</span>
+                }
+            </a>
+        }
+    }
+}
+<!DOCTYPE html>
+<html lang="de" data-design="@Context.Request.Cookies["design"]" data-farbe="@Context.Request.Cookies["farbe"]">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>@ViewData["Title"] – Gevitas Zeiterfassung</title>
+    <link rel="icon" href="~/favicon.ico" />
+    <link rel="apple-touch-icon" href="~/app/icon-192.png" />
+    <link rel="manifest" href="~/app/manifest.webmanifest" />
+    <link rel="stylesheet" href="~/css/site.css" />
+    <script src="~/js/site.js" defer></script>
+</head>
+<body class="@(angemeldet ? "mit-menue" : "ohne-menue")">
+    <a class="sprunglink" href="#inhalt">Zum Inhalt springen</a>
+    <partial name="_Icons" />
+    @if (angemeldet)
+    {
+        <header class="menue">
+            <a class="logo" asp-page="/Index"><img src="~/pictures/gevitasLogo.png" width="418" height="114" alt="Gevitas Zeiterfassung, Startseite" /></a>
+            <a class="knopf schlicht nur-symbol glocke" asp-page="/Benachrichtigungen" title="Benachrichtigungen" aria-label="Benachrichtigungen, @ungelesen ungelesen">
+                <svg class="i"><use href="#i-glocke" /></svg>
+                @if (ungelesen > 0)
+                {
+                    <span class="anzahl">@(ungelesen > 99 ? "99+" : ungelesen)</span>
+                }
+            </a>
+            @* Am Rechner immer sichtbar, auf dem Handy öffnet „Mehr“ in der Leiste unten das ganze Menü. *@
+            <nav id="menue" aria-label="Hauptmenü" popover>
+                @{
+                    await Link(Menue.Dashboard);
+                    await Link(Menue.Terminal);
+                }
+                <details open="@Menue.Zeitwirtschaft.Any(p => p.Seite == seite)">
+                    <summary><svg class="i"><use href="#i-kalender" /></svg>Zeitwirtschaft</summary>
+                    @foreach (var punkt in Menue.Zeitwirtschaft)
+                    {
+                        await Link(punkt);
+                    }
+                </details>
+                @foreach (var punkt in Menue.Weitere)
+                {
+                    await Link(punkt);
+                }
+                <hr />
+                @foreach (var punkt in Menue.Persoenlich)
+                {
+                    await Link(punkt);
+                }
+            </nav>
+            <form class="konto" method="post" asp-page="/Login" asp-page-handler="Abmelden">
+                <span class="avatar" aria-hidden="true">@Format.Initialen(User.Identity!.Name)</span>
+                <div>
+                    <strong>@User.Identity.Name</strong>
+                    <small>@User.GetRolle().Text()</small>
+                </div>
+                <button type="submit" class="knopf schlicht nur-symbol" id="abmelden" aria-label="Abmelden" title="Abmelden"><svg class="i"><use href="#i-abmelden" /></svg></button>
+            </form>
+        </header>
+    }
+    <main id="inhalt" tabindex="-1">
+        @if (TempData["Meldung"] is string meldung)
+        {
+            <div class="hinweis erfolg" role="status">
+                <svg class="i"><use href="#i-ok" /></svg>
+                <p>@meldung</p>
+                @if (TempData["Kopieren"] is string kopieren)
+                {
+                    <button type="button" class="knopf schlicht klein" data-kopieren="@kopieren">Passwort kopieren</button>
+                }
+            </div>
+        }
+        @if (TempData["Fehler"] is string fehler)
+        {
+            <div class="hinweis fehler" role="alert"><svg class="i"><use href="#i-achtung" /></svg><p>@fehler</p></div>
+        }
+        @RenderBody()
+    </main>
+    @if (angemeldet)
+    {
+        <nav class="leiste" aria-label="Schnellzugriff">
+            @{
+                await Link(Menue.Dashboard, "Start");
+                await Link(Menue.Zeitkorrekturen, "Zeiten");
+                await Link(Menue.Kalender, "Kalender");
+                await Link(Menue.Antraege);
+            }
+            <button type="button" popovertarget="menue"><svg class="i"><use href="#i-mehr" /></svg>Mehr</button>
+        </nav>
+        <dialog id="rueckfrage" aria-labelledby="rueckfrage-titel">
+            <form method="dialog" class="stapel">
+                <h2 id="rueckfrage-titel">Bist du sicher?</h2>
+                <p></p>
+                <div class="knopfreihe">
+                    <button class="knopf schlicht" value="">Abbrechen</button>
+                    <button class="knopf gefahr" value="ja"></button>
+                </div>
+            </form>
+        </dialog>
+        @* Schnellbefehle, nur per Strg + K erreichbar *@
+        <dialog id="befehle" aria-label="Schnellbefehle">
+            <div class="mit-symbol">
+                <svg class="i"><use href="#i-suche" /></svg>
+                <input type="search" placeholder="Was möchtest du tun?" aria-label="Befehl suchen" />
+            </div>
+            <ul>
+                <li><button type="button" data-klick="stempeln"><svg class="i"><use href="#i-uhr" /></svg><span></span></button></li>
+                <li><a asp-page="/Antraege/Abwesenheit"><svg class="i"><use href="#i-plus" /></svg>Abwesenheit beantragen</a></li>
+                @if (User.Mindestens(Rolle.Fuehrungskraft))
+                {
+                    <li><a asp-page="/Team/Genehmigen"><svg class="i"><use href="#i-ok" /></svg>Anträge genehmigen</a></li>
+                }
+                @foreach (var punkt in Menue.Alle.Where(p => User.Mindestens(p.Ab)))
+                {
+                    <li>@{ await Link(punkt); }</li>
+                }
+                <li><button type="button" data-klick="abmelden"><svg class="i"><use href="#i-abmelden" /></svg><span>Abmelden</span></button></li>
+            </ul>
+        </dialog>
+    }
+</body>
+</html>

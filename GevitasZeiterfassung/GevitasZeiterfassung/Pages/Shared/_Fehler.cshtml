@@ -1,0 +1,5 @@
+@* Ohne Fehler ganz weglassen: ASP.NET erzeugt sonst ein style-Attribut, das unsere Sicherheitsregeln (CSP) blockieren. *@
+@if (!ViewData.ModelState.IsValid)
+{
+    <div asp-validation-summary="All" class="hinweis fehler" role="alert"></div>
+}

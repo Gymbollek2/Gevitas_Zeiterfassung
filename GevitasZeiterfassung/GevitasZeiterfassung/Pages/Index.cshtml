@@ -1,0 +1,87 @@
+@page
+@model IndexModel
+@{
+    ViewData["Title"] = "Dashboard";
+    var kacheln = new (Kachel Kachel, string Name)[]
+    {
+        (Kachel.Woche, "Diese Woche"), (Kachel.Konten, "Kontostände"), (Kachel.Benachrichtigungen, "Benachrichtigungen"),
+        (Kachel.Wegezeit, "Knopf „Wegezeit“"), (Kachel.KrankUntertaegig, "Knopf „Krank untertägig“")
+    };
+    var mitWoche = Model.Kacheln.Contains(Kachel.Woche);
+}
+<div class="kopfzeile">
+    <div>
+        <h1>@Format.Gruss(Model.Stempeluhr.Jetzt), @Model.Vorname</h1>
+        <p class="leise">@Format.TagLang(Model.Heute.Datum)</p>
+    </div>
+    <button type="button" class="knopf schlicht klein" data-dialog="anpassen"><svg class="i"><use href="#i-regler" /></svg>Anpassen</button>
+</div>
+@if (Model.OffeneGenehmigungen > 0)
+{
+    <div class="hinweis" role="status">
+        <svg class="i"><use href="#i-antrag" /></svg>
+        <p>@(Model.OffeneGenehmigungen == 1 ? "Ein Antrag wartet" : $"{Model.OffeneGenehmigungen} Anträge warten") auf deine Entscheidung.</p>
+        <a class="knopf schlicht klein" asp-page="/Team/Genehmigen">Ansehen</a>
+    </div>
+}
+@if (Model.Auffaellig.Count > 0)
+{
+    <div class="hinweis" role="status">
+        <svg class="i"><use href="#i-achtung" /></svg>
+        <p>@(Model.Auffaellig.Count == 1 ? $"Am {Format.TagLang(Model.Auffaellig[0])} stimmt etwas nicht." : $"An {Model.Auffaellig.Count} Tagen stimmt etwas nicht.")</p>
+        @if (Model.Auffaellig.Count == 1)
+        {
+            <a class="knopf schlicht klein" asp-page="/Zeitwirtschaft/Zeitkorrekturen" asp-route-tag="@Format.Iso(Model.Auffaellig[0])">Prüfen</a>
+        }
+        else
+        {
+            <a class="knopf schlicht klein" asp-page="/Zeitwirtschaft/Regelverletzungen" asp-route-monat="@Format.MonatIso(Model.Auffaellig[^1])">Prüfen</a>
+        }
+    </div>
+}
+<div class="@(mitWoche ? "uebersicht" : null)">
+    <partial name="_Stempeluhr" model="Model.Stempeluhr" />
+    @if (mitWoche)
+    {
+        <partial name="_Woche" model="Model.Woche" />
+    }
+</div>
+@if (Model.Kacheln.Contains(Kachel.Konten))
+{
+    <section class="karte stapel">
+        <div class="kopfzeile">
+            <h2>Deine Konten</h2>
+            <a asp-page="/Zeitwirtschaft/Zeitkorrekturen">Zeiten ansehen</a>
+        </div>
+        <dl class="kennzahlen viele">
+            <div><dt>Gleitzeit</dt><dd><span class="wert @Format.SaldoKlasse(Model.Heute.Saldo)">@Format.Saldo(Model.Heute.Saldo)</span><small>gestern Abend @Format.Saldo(Model.SaldoGestern)</small></dd></div>
+            <div><dt>Wegezeit</dt><dd class="wert">@Zeitformat.Dauer(Model.Heute.Wegezeit)</dd></div>
+            <div><dt>Sonderarbeitszeit</dt><dd class="wert">@Zeitformat.Dauer(Model.Heute.Sonderarbeitszeit)</dd></div>
+            <div><dt>Urlaubssaldo</dt><dd><span class="wert">@Zeitformat.Tage(Model.Urlaub.Urlaubssaldo)</span><small>Tage, Stand heute</small></dd></div>
+            <div><dt>Resturlaub</dt><dd><span class="wert">@Zeitformat.Tage(Model.Urlaub.ResturlaubPlan)</span><small>Tage, Plan zum 31.12.</small></dd></div>
+        </dl>
+    </section>
+}
+@if (Model.Kacheln.Contains(Kachel.Benachrichtigungen) && Model.Neuigkeiten.Count > 0)
+{
+    <section class="karte stapel">
+        <div class="kopfzeile">
+            <h2>Neu für dich</h2>
+            <a asp-page="/Benachrichtigungen">Alle ansehen</a>
+        </div>
+        <partial name="_Nachrichten" model="Model.Neuigkeiten" />
+    </section>
+}
+<dialog id="anpassen" aria-labelledby="anpassen-titel">
+    <form method="post" asp-page-handler="Anpassen" class="stapel">
+        <h2 id="anpassen-titel">Dashboard anpassen</h2>
+        @foreach (var (kachel, name) in kacheln)
+        {
+            <label class="schalter">@name<input type="checkbox" role="switch" name="kacheln" value="@kachel" checked="@Model.Kacheln.Contains(kachel)" /></label>
+        }
+        <div class="knopfreihe">
+            <button type="button" class="knopf schlicht" data-schliessen>Abbrechen</button>
+            <button type="submit" class="knopf">Speichern</button>
+        </div>
+    </form>
+</dialog>

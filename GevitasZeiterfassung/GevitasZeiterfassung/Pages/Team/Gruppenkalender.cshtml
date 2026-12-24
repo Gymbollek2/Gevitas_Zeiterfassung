@@ -1,0 +1,70 @@
+@page "/Gruppenkalender"
+@model GevitasZeiterfassung.Pages.Team.GruppenkalenderModel
+@{
+    ViewData["Title"] = "Gruppenkalender";
+}
+<div class="kopfzeile">
+    <div>
+        <h1>Gruppenkalender</h1>
+        <p class="leise">Wer wann weg ist. Gründe werden nicht angezeigt.</p>
+    </div>
+    @if (Model.Abteilungen.Count > 1)
+    {
+        <form method="get" class="filter">
+            <input type="hidden" name="monat" value="@Format.MonatIso(Model.Monatsbeginn)" />
+            <select name="abteilung" aria-label="Abteilung" data-absenden>
+                <option value="">Alle Abteilungen</option>
+                @foreach (var abteilung in Model.Abteilungen)
+                {
+                    <option value="@abteilung" selected="@(abteilung == Model.Abteilung)">@abteilung</option>
+                }
+            </select>
+        </form>
+    }
+</div>
+<section class="karte stapel">
+    <div class="kopfzeile">
+        <h2>@Format.Monat(Model.Monatsbeginn)</h2>
+        <nav class="blaettern" aria-label="Monat wechseln">
+            <a class="knopf schlicht klein nur-symbol" asp-route-monat="@Format.MonatIso(Model.Monatsbeginn.AddMonths(-1))" asp-route-abteilung="@Model.Abteilung" aria-label="Voriger Monat"><svg class="i"><use href="#i-zurueck" /></svg></a>
+            <a class="knopf schlicht klein" asp-route-abteilung="@Model.Abteilung">Heute</a>
+            <a class="knopf schlicht klein nur-symbol" asp-route-monat="@Format.MonatIso(Model.Monatsbeginn.AddMonths(1))" asp-route-abteilung="@Model.Abteilung" aria-label="Nächster Monat"><svg class="i"><use href="#i-vor" /></svg></a>
+        </nav>
+    </div>
+    <div class="rollen" tabindex="0" role="group" aria-label="Kalender @Format.Monat(Model.Monatsbeginn)">
+        <table class="gruppenkalender">
+            <thead>
+                <tr>
+                    <th scope="col">Name</th>
+                    @foreach (var (datum, frei) in Model.Tage)
+                    {
+                        <th scope="col" class="@(frei ? "frei" : null) @(datum == Model.Heute ? "heute" : null)" aria-label="@Format.TagLang(datum)"><small>@Format.WochentagKurz(datum)</small>@datum.Day</th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var zeile in Model.Zeilen)
+                {
+                    <tr>
+                        <th scope="row">@zeile.Person.VollerName</th>
+                        @for (var i = 0; i < Model.Tage.Count; i++)
+                        {
+                            var status = zeile.Tage[i];
+                            <td class="@(Model.Tage[i].Frei ? "frei" : null) @(status switch { AbwesenheitsStatus.Genehmigt => "weg", AbwesenheitsStatus.Beantragt => "weg beantragt", _ => null })">
+                                @if (status is not null)
+                                {
+                                    <span class="nur-vorlesen">@(status == AbwesenheitsStatus.Genehmigt ? "abwesend" : "Abwesenheit beantragt")</span>
+                                }
+                            </td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <ul class="legende">
+        <li><span class="feld-muster weg"></span>Abwesend</li>
+        <li><span class="feld-muster weg beantragt"></span>Beantragt</li>
+        <li><span class="feld-muster frei"></span>Wochenende oder Feiertag</li>
+    </ul>
+</section>

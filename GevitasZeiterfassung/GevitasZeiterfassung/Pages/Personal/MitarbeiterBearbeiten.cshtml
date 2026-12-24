@@ -1,0 +1,108 @@
+@page "/Mitarbeiter/Bearbeiten/{id:int?}"
+@model GevitasZeiterfassung.Pages.Personal.MitarbeiterBearbeitenModel
+@{
+    ViewData["Title"] = Model.IstNeu ? "Mitarbeiter hinzufügen" : "Mitarbeiter bearbeiten";
+}
+<a class="zurueck" asp-page="/Personal/Mitarbeiter"><svg class="i"><use href="#i-zurueck" /></svg>Alle Mitarbeiter</a>
+<h1>@ViewData["Title"]</h1>
+<form method="post" class="karte stapel">
+    <partial name="_Fehler" />
+    <h2>Person</h2>
+    <div class="felder">
+        <div class="feld"><label asp-for="Eingabe.Vorname"></label><input asp-for="Eingabe.Vorname" autocomplete="off" /></div>
+        <div class="feld"><label asp-for="Eingabe.Nachname"></label><input asp-for="Eingabe.Nachname" autocomplete="off" /></div>
+        <div class="feld"><label asp-for="Eingabe.Personalnummer"></label><input asp-for="Eingabe.Personalnummer" autocomplete="off" /></div>
+        <div class="feld"><label asp-for="Eingabe.Email"></label><input asp-for="Eingabe.Email" autocomplete="off" /></div>
+    </div>
+    <hr class="trennung" />
+    <h2>Rolle und Team</h2>
+    <div class="felder">
+        <div class="feld">
+            <label asp-for="Eingabe.Rolle"></label>
+            <select asp-for="Eingabe.Rolle">
+                @foreach (var rolle in Model.Rollen)
+                {
+                    <option value="@rolle">@rolle.Text()</option>
+                }
+            </select>
+        </div>
+        <div class="feld">
+            <label asp-for="Eingabe.Abteilung"></label>
+            <input asp-for="Eingabe.Abteilung" list="abteilungen" autocomplete="off" />
+            <datalist id="abteilungen">
+                @foreach (var abteilung in Model.Abteilungen)
+                {
+                    <option value="@abteilung"></option>
+                }
+            </datalist>
+        </div>
+        <div class="feld">
+            <label asp-for="Eingabe.VorgesetzterId"></label>
+            <select asp-for="Eingabe.VorgesetzterId">
+                <option value="">Personalabteilung</option>
+                @foreach (var g in Model.Genehmiger)
+                {
+                    <option value="@g.Id">@g.AnzeigeName</option>
+                }
+            </select>
+            <small>Entscheidet über alle Anträge.</small>
+        </div>
+        <div class="feld">
+            <label asp-for="Eingabe.AbweichenderGenehmigerId"></label>
+            <select asp-for="Eingabe.AbweichenderGenehmigerId">
+                <option value="">Keine</option>
+                @foreach (var g in Model.Genehmiger)
+                {
+                    <option value="@g.Id">@g.AnzeigeName</option>
+                }
+            </select>
+            <small>Entscheidet anstelle der Führungskraft, solange sie hier steht.</small>
+        </div>
+    </div>
+    <hr class="trennung" />
+    <h2>Arbeitszeit und Urlaub</h2>
+    <div class="felder">
+        <div class="feld"><label asp-for="Eingabe.Sollzeit"></label><input asp-for="Eingabe.Sollzeit" autocomplete="off" /></div>
+        <div class="feld"><label asp-for="Eingabe.Jahresurlaub"></label><input asp-for="Eingabe.Jahresurlaub" /></div>
+        <div class="feld"><label asp-for="Eingabe.Eintrittsdatum"></label><input asp-for="Eingabe.Eintrittsdatum" type="date" /></div>
+        <div class="feld">
+            <label asp-for="Eingabe.ErfassungAb"></label><input asp-for="Eingabe.ErfassungAb" type="date" />
+            <small>Ab diesem Tag zählen Sollzeit und Konten.</small>
+        </div>
+        <div class="feld">
+            <label asp-for="Eingabe.ResturlaubZuBeginn"></label><input asp-for="Eingabe.ResturlaubZuBeginn" placeholder="voller Anspruch" />
+            <small>Nur nötig, wenn vorher schon Urlaub genommen wurde.</small>
+        </div>
+    </div>
+    @if (!Model.IstNeu && !Model.IstSelbst)
+    {
+        <label class="schalter">Darf sich anmelden<input asp-for="Eingabe.Aktiv" role="switch" /></label>
+    }
+    else
+    {
+        <input asp-for="Eingabe.Aktiv" type="hidden" />
+    }
+    <button type="submit" class="knopf">@(Model.IstNeu ? "Hinzufügen" : "Speichern")</button>
+</form>
+@if (!Model.IstNeu && !Model.IstSelbst)
+{
+    <div class="spalten">
+        <section class="karte stapel">
+            <h2>Passwort vergessen?</h2>
+            <p class="leise">Vergibt ein neues Startpasswort, das beim nächsten Anmelden geändert werden muss.</p>
+            <form method="post" asp-page-handler="PasswortZuruecksetzen">
+                <button type="submit" class="knopf schlicht" data-bestaetigen="Das bisherige Passwort gilt danach nicht mehr. Fortfahren?">Passwort zurücksetzen</button>
+            </form>
+        </section>
+        @if (User.Mindestens(Rolle.Administrator))
+        {
+            <section class="karte stapel">
+                <h2>Mitarbeiter entfernen</h2>
+                <p class="leise">Löscht auch alle @Model.AnzahlZeiten erfassten Zeiten, Anträge und Konten. Das lässt sich nicht rückgängig machen. Wer nur ausscheidet, darf sich besser nicht mehr anmelden, dann bleiben die Zeiten erhalten.</p>
+                <form method="post" asp-page-handler="Entfernen">
+                    <button type="submit" class="knopf gefahr" data-bestaetigen="@Model.Eingabe.Vorname @Model.Eingabe.Nachname und @Model.AnzahlZeiten Zeiteinträge endgültig löschen?">Entfernen</button>
+                </form>
+            </section>
+        }
+    </div>
+}

@@ -1,0 +1,22 @@
+@* Eine Buchung im Tagesformular. „#“ ersetzt site.js durch die nächste freie Nummer. *@
+@* Alt ist der gespeicherte Stand, mit dem site.js die Änderungen auflistet. *@
+@model (string Nummer, BuchungEingabe Eingabe, string? Alt)
+@{
+    var name = $"zeilen[{Model.Nummer}]";
+    var b = Model.Eingabe;
+}
+<div class="zeile" data-alt="@Model.Alt">
+    @if (b.Id is not null)
+    {
+        <input type="hidden" name="@(name).Id" value="@b.Id" />
+    }
+    <input type="time" name="@(name).Beginn" value="@Zeitformat.Uhrzeit(b.Beginn)" aria-label="Beginn" required="@(b.Id is not null)" />
+    <input type="time" name="@(name).Ende" value="@Zeitformat.Uhrzeit(b.Ende)" aria-label="Ende" />
+    <select name="@(name).Art" aria-label="Eigenschaft">
+        @foreach (var art in Enum.GetValues<BuchungsArt>())
+        {
+            <option value="@art" selected="@(art == b.Art)">@art.Text()</option>
+        }
+    </select>
+    <label class="knopf schlicht nur-symbol loeschen" title="Löschen"><input type="checkbox" name="@(name).Loeschen" value="true" checked="@b.Loeschen" aria-label="Buchung löschen" /><svg class="i"><use href="#i-papierkorb" /></svg></label>
+</div>

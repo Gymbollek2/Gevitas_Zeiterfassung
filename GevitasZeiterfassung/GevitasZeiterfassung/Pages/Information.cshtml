@@ -1,0 +1,70 @@
+@page
+@model InformationModel
+@{
+    ViewData["Title"] = "Information";
+    var r = Model.Regeln;
+    string Std(int minuten) => $"{Zeitformat.Dauer(minuten)} Std.";
+}
+<div>
+    <h1>Information</h1>
+    <p class="leise">Die wichtigsten Regeln, kurz erklärt</p>
+</div>
+<section class="karte klappen">
+    <details open>
+        <summary><svg class="i"><use href="#i-uhr" /></svg>Arbeitszeit</summary>
+        <ul class="punkte">
+            <li>Gewertet wird Arbeit zwischen @r.Rahmenarbeitszeit.Beginn und @r.Rahmenarbeitszeit.Ende Uhr. Für früher oder später brauchst du eine Freigabe.</li>
+            <li>Mehr als @(r.MaxArbeitszeitMinuten / 60) Stunden am Tag zählen nur mit Freigabe.</li>
+            <li>Zwischen zwei Arbeitstagen gehören @(r.MinRuhezeitMinuten / 60) Stunden Ruhe.</li>
+            <li>Zeiten kannst du @r.MaxRueckwirkendeTage Tage rückwirkend selbst ändern. Danach hilft die Personalabteilung.</li>
+        </ul>
+    </details>
+    <details>
+        <summary><svg class="i"><use href="#i-verlauf" /></svg>Pausen</summary>
+        <ul class="punkte">
+            <li>Ab @Std(r.Pausen.Schwelle1Minuten) gehören @r.Pausen.Pause1Minuten Minuten Pause dazu, ab @Std(r.Pausen.Schwelle2Minuten) sind es @r.Pausen.Pause2Minuten Minuten.</li>
+            <li>Als Pause zählt jede Unterbrechung ab @r.Pausen.MinPauseMinuten Minuten.</li>
+            <li>Fehlt Pause, wird sie automatisch abgezogen.</li>
+        </ul>
+    </details>
+    <details>
+        <summary><svg class="i"><use href="#i-wechsel" /></svg>Deine Konten</summary>
+        <ul class="punkte">
+            <li><strong>Gleitzeit:</strong> Was du über oder unter deiner Sollzeit arbeitest. Erlaubt sind @Format.Saldo(r.Saldo.UntergrenzeMinuten) bis @Format.Saldo(r.Saldo.ObergrenzeMinuten) Stunden.</li>
+            <li><strong>Wegezeit:</strong> Reisezeit, die über deine Sollzeit hinausgeht.</li>
+            <li><strong>Sonderarbeitszeit:</strong> Stunden, die dir die Personalabteilung gutschreibt, zum Beispiel Zuschläge.</li>
+            <li>Wegezeit und Sonderarbeitszeit kannst du unter Zeitkorrekturen auf dein Gleitzeitkonto umbuchen oder als freie Tage nehmen.</li>
+        </ul>
+    </details>
+    <details>
+        <summary><svg class="i"><use href="#i-koffer" /></svg>Urlaub</summary>
+        <ul class="punkte">
+            <li><strong>Urlaubssaldo</strong> ist dein Urlaub nach Abzug der Tage, die schon vorbei sind. <strong>Resturlaub Plan</strong> zieht auch alles Geplante bis zum 31.12. ab.</li>
+            <li>Resturlaub aus dem Vorjahr verfällt nach dem @UrlaubOptions.Datum(Model.Heute.Year, r.Urlaub.Verfall).ToString("dd.MM.").</li>
+            <li>Vom @UrlaubOptions.Datum(Model.Heute.Year, r.Urlaub.UebertragAntragVon).ToString("dd.MM.") bis @UrlaubOptions.Datum(Model.Heute.Year, r.Urlaub.UebertragAntragBis).ToString("dd.MM.") kannst du beantragen, dass er bis @UrlaubOptions.Datum(Model.Heute.Year, r.Urlaub.VerlaengerterVerfall).ToString("dd.MM.") erhalten bleibt.</li>
+        </ul>
+    </details>
+    <details>
+        <summary><svg class="i"><use href="#i-kalender" /></svg>Abwesenheiten</summary>
+        <ul class="codes">
+            @foreach (var art in Model.Arten)
+            {
+                <li><span class="kuerzel farbe-@art.Farbe">@art.Code</span><span>@art.Name@(art.NurPersonal ? " (trägt die Personalabteilung ein)" : null)</span></li>
+            }
+        </ul>
+    </details>
+    <details>
+        <summary><svg class="i"><use href="#i-team" /></svg>Wer darf was?</summary>
+        <ul class="punkte">
+            <li><strong>@Rolle.Mitarbeiter.Text():</strong> eigene Zeiten, Kalender, Anträge und Berichte.</li>
+            <li><strong>@Rolle.Fuehrungskraft.Text():</strong> entscheidet zusätzlich über Anträge des Teams und sieht Gruppenkalender, Regelverletzungen und Kontostände. Einzelne Buchungen und Gründe für Abwesenheiten bleiben verborgen.</li>
+            <li><strong>@Rolle.Personal.Text():</strong> pflegt Mitarbeiter, korrigiert Zeiten und Konten und sieht alle Berichte.</li>
+            <li><strong>@Rolle.Administrator.Text():</strong> verwaltet zusätzlich Administratoren und den E-Mail-Versand.</li>
+        </ul>
+    </details>
+    <details>
+        <summary><svg class="i"><use href="#i-mail" /></svg>Hilfe</summary>
+        <p>Fragen zu Zeiten, Konten und Urlaub: <a href="mailto:@r.Support.PersonalabteilungEmail">@r.Support.PersonalabteilungEmail</a></p>
+        <p>@r.Support.ItSupportHinweis</p>
+    </details>
+</section>

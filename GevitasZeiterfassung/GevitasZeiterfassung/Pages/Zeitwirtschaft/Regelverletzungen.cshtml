@@ -1,0 +1,64 @@
+@page "/Regelverletzungen"
+@model RegelverletzungenModel
+@{
+    ViewData["Title"] = "Regelverletzungen";
+    var monat = Format.MonatIso(Model.Monatsbeginn);
+}
+<div class="kopfzeile">
+    <div>
+        <h1>Regelverletzungen</h1>
+        <p class="leise">@(Model.IstSelbst ? "Buchungen, bei denen etwas fehlt oder auffällt" : $"Auffällige Buchungen von {Model.Person.VollerName}")</p>
+    </div>
+    <form method="get" class="filter">
+        <partial name="_Personenwahl" model="Model" />
+        <input type="hidden" name="monat" value="@monat" />
+        <label class="haken"><input type="checkbox" name="alle" value="true" checked="@Model.Alle" data-absenden /> Quittierte zeigen</label>
+    </form>
+</div>
+<section class="karte stapel">
+    <div class="kopfzeile">
+        <h2>@Format.Monat(Model.Monatsbeginn)</h2>
+        <partial name="_Monatswahl" model="new MonatswahlModel(Model.Monatsbeginn, Model.Fremd)" />
+    </div>
+    @if (Model.Verletzungen.Count == 0)
+    {
+        <p class="leer"><svg class="i"><use href="#i-ok" /></svg>Hier ist alles in Ordnung.</p>
+    }
+    else
+    {
+        <ul class="eintraege">
+            @foreach (var r in Model.Verletzungen)
+            {
+                <li>
+                    <div>
+                        <strong>@Format.TagLang(r.Datum)</strong>
+                        <small>@r.Beschreibung</small>
+                    </div>
+                    @if (r.Quittiert)
+                    {
+                        <span class="marke laeuft">Quittiert</span>
+                    }
+                    <div class="aktionen">
+                        @if (Model.IstSelbst && r.Quittierbar)
+                        {
+                            <form method="post" asp-page-handler="Quittieren" asp-route-monat="@monat" asp-route-alle="@(Model.Alle ? "true" : null)">
+                                <input type="hidden" name="datum" value="@Format.Iso(r.Datum)" />
+                                <input type="hidden" name="code" value="@r.Code" />
+                                <input type="hidden" name="quittieren" value="@(r.Quittiert ? "false" : "true")" />
+                                <button type="submit" class="knopf schlicht klein">@(r.Quittiert ? "Wieder öffnen" : "Quittieren")</button>
+                            </form>
+                        }
+                        @if (Model.DarfBearbeiten)
+                        {
+                            <a class="knopf schlicht klein" asp-page="/Zeitwirtschaft/Zeitkorrekturen" asp-route-tag="@Format.Iso(r.Datum)" asp-route-ma="@Model.Fremd"><svg class="i"><use href="#i-stift" /></svg>Bearbeiten</a>
+                        }
+                    </div>
+                </li>
+            }
+        </ul>
+        @if (Model.IstSelbst)
+        {
+            <small>Quittieren heißt: Die Buchung stimmt so und braucht keine Änderung.</small>
+        }
+    }
+</section>

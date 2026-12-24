@@ -1,0 +1,30 @@
+@page
+@model LoginModel
+@{
+    ViewData["Title"] = "Anmelden";
+}
+<div class="anmeldung">
+    <svg class="rauten" viewBox="0 0 400 400" aria-hidden="true"><use href="#rauten" /></svg>
+    <p class="spruch"><span>Kommen.</span><span>Gehen.</span><span>Fertig.</span></p>
+    <section class="anmeldekarte">
+        <div class="logo"><img src="~/pictures/gevitasLogo.png" width="418" height="114" alt="Gevitas" /></div>
+        <h1>Anmelden</h1>
+        <form method="post" class="stapel">
+            <partial name="_Fehler" />
+            <div class="feld">
+                <label asp-for="Personalnummer"></label>
+                <input asp-for="Personalnummer" autocomplete="username" autocapitalize="none" autofocus />
+            </div>
+            <div class="feld">
+                <label asp-for="Passwort"></label>
+                <div class="mit-symbol">
+                    <input asp-for="Passwort" type="password" autocomplete="current-password" />
+                    <button type="button" data-zeigen="Passwort" aria-pressed="false" aria-label="Passwort anzeigen"><svg class="i"><use href="#i-auge" /></svg></button>
+                </div>
+            </div>
+            <label class="haken"><input asp-for="AngemeldetBleiben" /> Angemeldet bleiben</label>
+            <button type="submit" class="knopf breit">Anmelden</button>
+        </form>
+        <small>Passwort vergessen? Deine Personalabteilung gibt dir ein neues.</small>
+    </section>
+</div>

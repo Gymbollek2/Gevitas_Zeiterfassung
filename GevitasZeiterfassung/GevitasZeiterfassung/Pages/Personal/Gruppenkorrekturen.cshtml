@@ -1,0 +1,81 @@
+@page "/Gruppenkorrekturen"
+@model GevitasZeiterfassung.Pages.Personal.GruppenkorrekturenModel
+@{
+    ViewData["Title"] = "Gruppenkorrekturen";
+    var iso = Format.Iso(Model.Datum);
+}
+<div class="kopfzeile">
+    <div>
+        <h1>Gruppenkorrekturen</h1>
+        <p class="leise">Alle Zeiten eines Tages auf einen Blick</p>
+    </div>
+    <form method="get" class="filter">
+        <input type="date" name="tag" value="@iso" max="@Format.Iso(Model.Heute)" aria-label="Tag" data-absenden />
+    </form>
+</div>
+<form method="post" asp-route-tag="@iso" class="stapel weit">
+    <section class="karte stapel">
+        <div class="kopfzeile">
+            <h2>@Format.TagLang(Model.Datum)</h2>
+            <label class="haken"><input type="checkbox" data-alle="ids" /> Alle auswählen</label>
+        </div>
+        <div class="mit-symbol">
+            <svg class="i"><use href="#i-suche" /></svg>
+            <input type="search" placeholder="Name oder Abteilung suchen" aria-label="Mitarbeiter suchen" data-filter="#gruppe" />
+        </div>
+        <table id="gruppe">
+            <thead>
+                <tr>
+                    <th scope="col">Name</th>
+                    <th scope="col">Zeiten</th>
+                    <th scope="col" class="zahl">Stunden</th>
+                    <th scope="col"><span class="nur-vorlesen">Aktionen</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var (person, tag) in Model.Zeilen)
+                {
+                    <tr data-suchtext="@person.VollerName @person.Abteilung @person.Personalnummer">
+                        <th scope="row"><label class="haken"><input type="checkbox" name="ids" value="@person.Id" /><span>@person.VollerName<small>@person.Abteilung</small></span></label></th>
+                        <td>
+                            @if (tag.Buchungen.Count > 0)
+                            {
+                                <partial name="_Zeiten" model="@((tag.Buchungen, (int?)null))" />
+                            }
+                            @if (tag.Ergebnis.Abwesenheit is { } abwesend)
+                            {
+                                <span class="kuerzel @Format.Farbe(abwesend.Farbe, abwesend.Genehmigt)">@abwesend.Name</span>
+                            }
+                            else if (tag.Buchungen.Count == 0)
+                            {
+                                <small>@(tag.Feiertag ?? "keine Zeiten")</small>
+                            }
+                        </td>
+                        <td class="zahl">@Zeitformat.Dauer(tag.Ergebnis.ArbeitszeitMinuten)</td>
+                        <td><div class="aktionen"><a class="knopf schlicht klein nur-symbol" asp-page="/Zeitwirtschaft/Zeitkorrekturen" asp-route-tag="@iso" asp-route-ma="@person.Id" aria-label="Zeiten von @person.VollerName bearbeiten" title="Bearbeiten"><svg class="i"><use href="#i-stift" /></svg></a></div></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        <p class="leer" data-filter-leer hidden><svg class="i"><use href="#i-suche" /></svg>Niemand gefunden.</p>
+    </section>
+    <section class="karte stapel">
+        <h2>Für alle Ausgewählten buchen</h2>
+        <div class="felder">
+            <div class="feld"><label for="beginn">Beginn</label><input id="beginn" name="zeile.Beginn" type="time" required /></div>
+            <div class="feld"><label for="ende">Ende</label><input id="ende" name="zeile.Ende" type="time" /></div>
+            <div class="feld">
+                <label for="art">Eigenschaft</label>
+                <select id="art" name="zeile.Art">
+                    @foreach (var art in Enum.GetValues<BuchungsArt>())
+                    {
+                        <option value="@art">@art.Text()</option>
+                    }
+                </select>
+            </div>
+            <div class="feld"><label for="bemerkung">Bemerkung (freiwillig)</label><input id="bemerkung" name="bemerkung" maxlength="1000" autocomplete="off" /></div>
+        </div>
+        <button type="submit" class="knopf">Buchen</button>
+        <small>Alle Betroffenen bekommen eine Nachricht.</small>
+    </section>
+</form>

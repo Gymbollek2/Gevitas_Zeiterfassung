@@ -1,0 +1,33 @@
+@* Die Buchungen eines Tages als Liste; die laufende ist gekennzeichnet. *@
+@model (IReadOnlyList<Zeitbuchung> Buchungen, int? LaufendeId)
+<ul class="zeiten">
+    @foreach (var b in Model.Buchungen)
+    {
+        <li>
+            @if (b.Art == BuchungsArt.KrankUntertaegig)
+            {
+                <span class="spanne">ab @Zeitformat.Uhrzeit(b.Beginn)</span>
+            }
+            else
+            {
+                <span class="spanne">@Format.Spanne(b)</span>
+            }
+            @if (b.EndetAmFolgetag)
+            {
+                <small>(+1 Tag)</small>
+            }
+            @if (b.Art != BuchungsArt.Arbeit)
+            {
+                <small>@b.Art.Text()</small>
+            }
+            @if (b.Id == Model.LaufendeId)
+            {
+                <span class="marke laeuft">läuft</span>
+            }
+            else if (b.Ende is null && b.Art != BuchungsArt.KrankUntertaegig)
+            {
+                <span class="marke fehlt">Ende fehlt</span>
+            }
+        </li>
+    }
+</ul>

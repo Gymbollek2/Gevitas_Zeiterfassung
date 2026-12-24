@@ -1,0 +1,44 @@
+@* Ein Antrag in der Liste; wer ihn gestellt hat, zeigt nur die Seite für Genehmiger. *@
+@model Antrag
+@{
+    var a = Model;
+    var zeigePerson = ViewData["MitPerson"] is true;
+}
+@if (a.Abwesenheit?.Art is { } art)
+{
+    <span class="kuerzel farbe-@art.Farbe">@Format.Kuerzel(art.Code)</span>
+}
+else
+{
+    <span class="plakette"><svg class="i"><use href="#i-@(a.Art == AntragsArt.UrlaubsUebertrag ? "koffer" : "uhr")" /></svg></span>
+}
+<div>
+    @if (zeigePerson)
+    {
+        <strong>@a.Antragsteller!.VollerName</strong>
+        <span>@AntragsService.Titel(a), @AntragsService.Zeitraum(a)</span>
+    }
+    else
+    {
+        <strong>@AntragsService.Titel(a)</strong>
+        <span>@AntragsService.Zeitraum(a)</span>
+    }
+    @if (a.Bemerkung is not null)
+    {
+        <small>„@a.Bemerkung“</small>
+    }
+    <small>
+        Gestellt am @Zeitformat.Zeitpunkt(a.ErstelltAm) Uhr@(a.Status switch
+        {
+            AntragsStatus.Offen when zeigePerson => "",
+            AntragsStatus.Offen => $", liegt bei {(a.Genehmiger is null ? "der Personalabteilung" : a.Genehmiger.VollerName)}",
+            AntragsStatus.Zurueckgezogen => "",
+            _ => $", entschieden von {a.EntschiedenVon?.VollerName ?? "ehemaliger Führungskraft"}"
+        })
+    </small>
+    @if (a.Entscheidungsbemerkung is not null)
+    {
+        <small>Bemerkung dazu: „@a.Entscheidungsbemerkung“</small>
+    }
+</div>
+<span class="marke @Format.StatusKlasse(a.Status)">@a.StatusText</span>

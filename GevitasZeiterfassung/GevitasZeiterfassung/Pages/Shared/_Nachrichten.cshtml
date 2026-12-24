@@ -1,0 +1,15 @@
+@model IReadOnlyList<Benachrichtigung>
+<ul class="nachrichten">
+    @foreach (var n in Model)
+    {
+        <li>
+            <form method="post" asp-page="/Benachrichtigungen" asp-page-handler="Oeffnen" asp-route-id="@n.Id">
+                <button type="submit" class="@(n.Gelesen ? null : "neu")">
+                    <strong>@n.Titel</strong>
+                    <span>@n.Text</span>
+                    <small>@Zeitformat.Zeitpunkt(n.ErstelltAm) Uhr</small>
+                </button>
+            </form>
+        </li>
+    }
+</ul>

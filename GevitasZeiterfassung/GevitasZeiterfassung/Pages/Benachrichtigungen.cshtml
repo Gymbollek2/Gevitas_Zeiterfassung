@@ -1,0 +1,24 @@
+@page
+@model BenachrichtigungenModel
+@{
+    ViewData["Title"] = "Benachrichtigungen";
+}
+<div class="kopfzeile">
+    <h1>Benachrichtigungen</h1>
+    @if (Model.Neueste.Any(n => !n.Gelesen))
+    {
+        <form method="post" asp-page-handler="Gelesen">
+            <button type="submit" class="knopf schlicht klein"><svg class="i"><use href="#i-ok" /></svg>Alle als gelesen markieren</button>
+        </form>
+    }
+</div>
+<section class="karte">
+    @if (Model.Neueste.Count == 0)
+    {
+        <p class="leer"><svg class="i"><use href="#i-glocke" /></svg>Noch keine Benachrichtigungen.</p>
+    }
+    else
+    {
+        <partial name="_Nachrichten" model="Model.Neueste" />
+    }
+</section>

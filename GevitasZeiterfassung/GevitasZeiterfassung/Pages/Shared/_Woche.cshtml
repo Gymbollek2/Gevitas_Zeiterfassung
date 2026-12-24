@@ -1,0 +1,37 @@
+@model WocheModel
+@{
+    // Maße in SVG-Einheiten. Die Skala reicht mindestens bis 10 Stunden, damit kurze Tage auch kurz aussehen.
+    const int band = 50, breite = 24, boden = 150, hoehe = 124;
+    var maximum = Math.Max(600, Model.Tage.Max(t => t.Arbeitszeit));
+    int Hoehe(int dauer) => dauer * hoehe / maximum;
+    var soll = boden - Hoehe(Model.Sollzeit);
+}
+<section class="karte woche">
+    <div class="kopfzeile">
+        <h2>Diese Woche</h2>
+        <span class="wert">@Zeitformat.Dauer(Model.Summe)</span>
+    </div>
+    <svg class="diagramm" viewBox="0 0 350 176" role="group" aria-label="Arbeitsstunden pro Tag in dieser Woche">
+        <line class="grundlinie" x1="0" x2="350" y1="@boden" y2="@boden" />
+        @for (var i = 0; i < Model.Tage.Count; i++)
+        {
+            var (datum, dauer) = Model.Tage[i];
+            var h = Hoehe(dauer);
+            var x = i * band + (band - breite) / 2;
+            var mitte = i * band + band / 2;
+            var oben = boden - h;
+            var r = Math.Min(6, h);
+            <g class="@(datum == Model.Heute ? "heute" : null)" tabindex="0" role="img" aria-label="@Format.Wochentag(datum): @Zeitformat.Dauer(dauer) Stunden">
+                <rect class="treffer" x="@(i * band + 1)" y="4" width="@(band - 2)" height="170" rx="8" />
+                @if (h > 0)
+                {
+                    <path class="balken" d="M@(x) @(boden)V@(oben + r)q0-@(r) @(r)-@(r)h@(breite - 2 * r)q@(r) 0 @(r) @(r)V@(boden)Z" />
+                }
+                <text x="@mitte" y="170">@Format.WochentagKurz(datum)</text>
+                <text class="zahlwert" x="@mitte" y="@(oben - 7)">@Zeitformat.Dauer(dauer)</text>
+            </g>
+        }
+        <line class="soll" x1="0" x2="350" y1="@soll" y2="@soll" />
+        <text class="soll-text" x="350" y="@(soll - 7)">Soll @Zeitformat.Dauer(Model.Sollzeit)</text>
+    </svg>
+</section>

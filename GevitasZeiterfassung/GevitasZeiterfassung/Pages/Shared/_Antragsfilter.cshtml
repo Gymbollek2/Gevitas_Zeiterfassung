@@ -1,0 +1,30 @@
+@model AntraegeSeite
+@{
+    var eigene = Model is GevitasZeiterfassung.Pages.Antraege.IndexModel;
+}
+<div class="kopfzeile">
+    @if (User.Mindestens(Rolle.Fuehrungskraft))
+    {
+        <nav class="reiter" aria-label="Wessen Anträge">
+            <a asp-page="/Antraege/Index" aria-current="@(eigene ? "page" : null)">Meine</a>
+            <a asp-page="/Team/Genehmigen" aria-current="@(eigene ? null : "page")">Zu genehmigen
+                @if (Model.AnzahlZuGenehmigen > 0)
+                {
+                    <span class="anzahl">@Model.AnzahlZuGenehmigen</span>
+                }
+            </a>
+        </nav>
+    }
+    <form method="get" class="filter">
+        <fieldset class="auswahl" aria-label="Status">
+            @foreach (var filter in Enum.GetValues<AntragsFilter>())
+            {
+                <label><input type="radio" name="filter" value="@filter" checked="@(filter == Model.Filter)" data-absenden />@filter</label>
+            }
+        </fieldset>
+        @if (Model.Filter != AntragsFilter.Offen)
+        {
+            <label class="ab">ab <input type="month" name="ab" value="@Format.MonatIso(Model.AbMonat)" placeholder="JJJJ-MM" pattern="\d{4}-\d{2}" data-absenden /></label>
+        }
+    </form>
+</div>

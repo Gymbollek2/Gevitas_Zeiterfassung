@@ -1,0 +1,32 @@
+@page
+@model TerminalModel
+@{
+    ViewData["Title"] = "Terminal";
+    var tag = Model.Stempeluhr.Tag;
+}
+<h1>Terminal</h1>
+<partial name="_Stempeluhr" model="Model.Stempeluhr" />
+<div class="spalten">
+    <section class="karte stapel">
+        <div class="kopfzeile">
+            <h2>Buchungen vom @Zeitformat.Datum(tag.Datum)</h2>
+            <a asp-page="/Zeitwirtschaft/Zeitkorrekturen" asp-route-tag="@Format.Iso(tag.Datum)">Korrigieren</a>
+        </div>
+        @if (tag.Buchungen.Count == 0)
+        {
+            <p class="leise">Heute gibt es noch keine Buchungen.</p>
+        }
+        else
+        {
+            <partial name="_Zeiten" model="@((tag.Buchungen, Model.Stempeluhr.Offen?.Id))" />
+        }
+    </section>
+    <section class="karte stapel">
+        <h2>Was macht welcher Knopf?</h2>
+        <ul class="liste oben">
+            <li><span class="plakette"><svg class="i"><use href="#i-wechsel" /></svg></span><div>Ändern<br /><small>beendet die laufende Buchung und beginnt sofort eine neue</small></div></li>
+            <li><span class="plakette"><svg class="i"><use href="#i-weg" /></svg></span><div>Wegezeit<br /><small>füllt erst deine Sollzeit auf, der Rest geht auf dein Wegezeitkonto</small></div></li>
+            <li><span class="plakette"><svg class="i"><use href="#i-krank" /></svg></span><div>Krank untertägig<br /><small>wenn du während der Arbeit krank wirst und nach Hause gehst</small></div></li>
+        </ul>
+    </section>
+</div>

@@ -1,0 +1,80 @@
+@page "/Jahreskalender"
+@model JahreskalenderModel
+@{
+    ViewData["Title"] = "Jahreskalender";
+    // Jeder Monat beginnt unter seinem Wochentag, mehr als 37 Spalten braucht deshalb keiner.
+    const int spalten = 37;
+    var wochentage = new[] { "M", "D", "M", "D", "F", "S", "S" };
+    var arten = Model.Monate.SelectMany(m => m).Select(t => t.Abwesenheit?.Art).OfType<Abwesenheitsart>().DistinctBy(a => a.Code).OrderBy(a => a.Sortierung).ToList();
+}
+<div class="kopfzeile">
+    <div>
+        <h1>Jahreskalender</h1>
+        @if (!Model.IstSelbst)
+        {
+            <p class="leise">Abwesenheiten von @Model.Person.VollerName</p>
+        }
+    </div>
+    <form method="get" class="filter">
+        <partial name="_Personenwahl" model="Model" />
+        <input type="hidden" name="jahr" value="@Model.Jahr" />
+    </form>
+</div>
+<section class="karte stapel" data-kalender>
+    <div class="kopfzeile">
+        <h2>@Model.Jahr</h2>
+        <nav class="blaettern" aria-label="Jahr wechseln">
+            <a class="knopf schlicht klein nur-symbol" asp-route-jahr="@(Model.Jahr - 1)" asp-route-ma="@Model.Fremd" aria-label="Voriges Jahr"><svg class="i"><use href="#i-zurueck" /></svg></a>
+            <a class="knopf schlicht klein" asp-route-ma="@Model.Fremd">Heute</a>
+            <a class="knopf schlicht klein nur-symbol" asp-route-jahr="@(Model.Jahr + 1)" asp-route-ma="@Model.Fremd" aria-label="Nächstes Jahr"><svg class="i"><use href="#i-vor" /></svg></a>
+        </nav>
+    </div>
+    <dl class="kennzahlen viele">
+        <div><dt>Anspruch</dt><dd><span class="wert">@Zeitformat.Tage(Model.Urlaub.Anspruch)</span><small>Tage</small></dd></div>
+        <div><dt>Aus dem Vorjahr</dt><dd><span class="wert">@Zeitformat.Tage(Model.Urlaub.Uebertrag)</span><small>verfällt nach dem @Model.Urlaub.Verfall.ToString("dd.MM.")</small></dd></div>
+        <div><dt>Genommen</dt><dd><span class="wert">@Zeitformat.Tage(Model.Urlaub.GenommenBisStichtag)</span><small>Tage</small></dd></div>
+        <div><dt>Geplant</dt><dd><span class="wert">@Zeitformat.Tage(Model.Urlaub.GeplantNachStichtag)</span><small>Tage</small></dd></div>
+        <div><dt>Resturlaub</dt><dd><span class="wert">@Zeitformat.Tage(Model.Urlaub.ResturlaubPlan)</span><small>Tage am 31.12.</small></dd></div>
+    </dl>
+    <partial name="_Kalenderauswahl" model="Model" />
+    <div class="rollen" tabindex="0" role="group" aria-label="Kalender @Model.Jahr">
+        <div class="jahreskalender">
+            <span></span>
+            @for (var i = 0; i < spalten; i++)
+            {
+                <span class="wochentag" aria-hidden="true">@wochentage[i % 7]</span>
+            }
+            @foreach (var monat in Model.Monate)
+            {
+                var erster = monat.First().Datum;
+                var leer = ((int)erster.DayOfWeek + 6) % 7;
+                <span class="monatsname">@erster.ToString("MMM", Zeitformat.Deutsch)</span>
+                @for (var i = 0; i < leer; i++)
+                {
+                    <span></span>
+                }
+                @foreach (var tag in monat)
+                {
+                    var a = tag.Abwesenheit;
+                    var genehmigt = a?.Status == AbwesenheitsStatus.Genehmigt;
+                    var text = Format.TagLang(tag.Datum) + (tag.Feiertag is null ? "" : ", " + tag.Feiertag) + (a is null ? "" : ", " + a.Art!.Name) + (a is null || genehmigt ? "" : ", beantragt");
+                    <button type="button" class="@(tag.Feiertag is not null ? "feiertag" : tag.IstArbeitstag ? null : "frei") @(tag.Datum == Model.Heute ? "heute" : null) @(a is null ? null : Format.Farbe(a.Art!.Farbe, genehmigt))"
+                            aria-pressed="false" data-tag="@Format.Iso(tag.Datum)" data-eintrag="@a?.Id" title="@text" aria-label="@text">@(a is null ? tag.Datum.Day : Format.Kuerzel(a.ArtCode))</button>
+                }
+                @for (var i = leer + monat.Count(); i < spalten; i++)
+                {
+                    <span></span>
+                }
+            }
+        </div>
+    </div>
+    <ul class="legende">
+        <li><span class="feld-muster feiertag"></span>Feiertag</li>
+        <li><span class="feld-muster frei"></span>Wochenende</li>
+        <li><span class="feld-muster farbe-blau beantragt"></span>Beantragt</li>
+        @foreach (var art in arten)
+        {
+            <li><span class="kuerzel @Format.Farbe(art.Farbe, true)">@Format.Kuerzel(art.Code)</span>@art.Name</li>
+        }
+    </ul>
+</section>

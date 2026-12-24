@@ -1,0 +1,70 @@
+@model StempeluhrModel
+@{
+    var offen = Model.Offen;
+    var tag = Model.Tag.Ergebnis;
+    var (soll, ist) = (tag.SollMinuten, tag.ArbeitszeitMinuten);
+    var prozent = soll > 0 ? Math.Clamp(ist * 100 / soll, 0, 100) : ist > 0 ? 100 : 0;
+    var zustand = offen switch
+    {
+        null when Model.Tag.Buchungen.Any(b => b.Art == BuchungsArt.KrankUntertaegig) => "Krankgemeldet",
+        null => "Ausgestempelt",
+        { Art: BuchungsArt.Wegezeit } => $"Wegezeit seit {Zeitformat.Uhrzeit(offen.Beginn)} Uhr",
+        _ => $"Eingestempelt seit {Zeitformat.Uhrzeit(offen.Beginn)} Uhr"
+    };
+    (string Text, string Symbol, string? Frage) Beschriftung(TerminalAktion aktion) => aktion switch
+    {
+        TerminalAktion.Aendern => ("Ändern", "wechsel", null),
+        TerminalAktion.WegezeitKommen => ("Wegezeit beginnen", "weg", null),
+        TerminalAktion.WegezeitGehen => ("Wegezeit beenden", "weg", null),
+        _ => ("Krank untertägig", "krank", "Du wirst jetzt ausgestempelt und der Tag wird bis zu deiner Sollzeit aufgefüllt.")
+    };
+}
+<section class="uhrkarte @(offen is null ? null : "an")" aria-label="Stempeluhr" data-neu-laden data-geschafft="@Model.Geschafft">
+    <svg class="rauten" viewBox="0 0 400 400" aria-hidden="true"><use href="#rauten" /></svg>
+    <form method="post" asp-page-handler="Stempeln">
+        <p class="zustand">@zustand</p>
+        <p class="uhr"><span data-uhr="@((int)Model.Jetzt.TimeOfDay.TotalMinutes)">@Zeitformat.Uhrzeit(TimeOnly.FromDateTime(Model.Jetzt))</span></p>
+        @if (offen is null)
+        {
+            <button type="submit" class="knopf gross kommen" id="stempeln" name="aktion" value="@TerminalAktion.Kommen">Kommen<svg class="i"><use href="#i-kommen" /></svg></button>
+        }
+        else
+        {
+            <button type="submit" class="knopf gross gehen" id="stempeln" name="aktion" value="@TerminalAktion.Gehen">Gehen<svg class="i"><use href="#i-abmelden" /></svg></button>
+        }
+        @if (Model.Aktionen.Count > 0)
+        {
+            <div class="knopfreihe">
+                @foreach (var aktion in Model.Aktionen)
+                {
+                    var (text, symbol, frage) = Beschriftung(aktion);
+                    <button type="submit" class="knopf glas" name="aktion" value="@aktion" data-bestaetigen="@frage"><svg class="i"><use href="#i-@symbol" /></svg>@text</button>
+                }
+            </div>
+        }
+    </form>
+    <div class="fortschritt">
+        <div class="ring">
+            <svg viewBox="0 0 120 120" aria-hidden="true">
+                <circle cx="60" cy="60" r="54" />
+                @if (prozent > 0 || offen is not null)
+                {
+                    <circle class="fuellung" cx="60" cy="60" r="54" pathLength="100" stroke-dasharray="@prozent 100" data-ring />
+                }
+            </svg>
+            <div>
+                <small>@(tag.Abwesenheit is { Genehmigt: true } frei ? frei.Code.Length > 2 ? "Frei" : frei.Name.Split(' ')[0] : "Heute")</small>
+                <span class="wert" data-prognose="@string.Join(' ', Model.Prognose.Select(p => $"{p.Nach}:{p.Wert}"))" data-soll="@soll">@Zeitformat.Dauer(ist)</span>
+                <small>@(soll > 0 ? $"von {Zeitformat.Dauer(soll)} Std." : Model.Tag.Feiertag ?? "ohne Sollzeit")</small>
+            </div>
+        </div>
+        @if (soll > 0 && ist >= soll)
+        {
+            <p>Sollzeit geschafft</p>
+        }
+        else if (soll > 0 && Model.MinutenBisSoll is { } rest)
+        {
+            <p>Sollzeit erreicht um @Zeitformat.Uhrzeit(TimeOnly.FromDateTime(Model.Jetzt.AddMinutes(rest))) Uhr</p>
+        }
+    </div>
+</section>

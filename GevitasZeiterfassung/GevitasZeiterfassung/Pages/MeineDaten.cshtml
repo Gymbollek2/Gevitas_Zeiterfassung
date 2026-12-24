@@ -1,0 +1,58 @@
+@page
+@model MeineDatenModel
+@inject IOptions<ZeiterfassungOptions> Optionen
+@{
+    ViewData["Title"] = "Meine Daten";
+    var p = Model.Person;
+}
+<h1>Meine Daten</h1>
+<div class="spalten">
+    <section class="karte stapel">
+        <div class="person">
+            <span class="avatar" aria-hidden="true">@Format.Initialen(p.VollerName)</span>
+            <div><strong>@p.VollerName</strong><small>@p.Rolle.Text()</small></div>
+        </div>
+        <dl class="rechnung">
+            <div><dt>Personalnummer</dt><dd>@p.Personalnummer</dd></div>
+            <div><dt>Abteilung</dt><dd>@(p.Abteilung ?? "–")</dd></div>
+            <div><dt>E-Mail</dt><dd class="umbruch">@(p.Email ?? "–")</dd></div>
+            <div><dt>Eintritt</dt><dd>@Zeitformat.Datum(p.Eintrittsdatum)</dd></div>
+        </dl>
+        <p class="leise">Stimmt etwas nicht? Schreib an <a href="mailto:@Optionen.Value.Support.PersonalabteilungEmail">@Optionen.Value.Support.PersonalabteilungEmail</a>.</p>
+    </section>
+    <div class="spalte">
+        <section class="karte stapel">
+            <h2>Arbeitszeit und Urlaub</h2>
+            <dl class="rechnung">
+                <div><dt>Sollzeit am Tag</dt><dd>@Zeitformat.Dauer(p.SollMinutenProTag) Std.</dd></div>
+                <div><dt>Urlaub im Jahr</dt><dd>@p.Jahresurlaub Tage</dd></div>
+                <div><dt>Konten zählen ab</dt><dd>@Zeitformat.Datum(p.Erfassungsbeginn)</dd></div>
+            </dl>
+        </section>
+        <section class="karte stapel">
+            <h2>Wer über deine Anträge entscheidet</h2>
+            <dl class="rechnung">
+                <div><dt>Führungskraft</dt><dd>@(p.Vorgesetzter?.VollerName ?? "Personalabteilung")</dd></div>
+                @if (p.AbweichenderGenehmiger is { } vertretung)
+                {
+                    <div><dt>Zurzeit vertreten durch</dt><dd>@vertretung.VollerName</dd></div>
+                }
+            </dl>
+        </section>
+    </div>
+</div>
+@if (Model.Team.Count > 0)
+{
+    <section class="karte stapel">
+        <div class="kopfzeile">
+            <h2>Dein Team</h2>
+            <a asp-page="/Team/Gruppenkalender">Gruppenkalender</a>
+        </div>
+        <ul class="liste spalten">
+            @foreach (var m in Model.Team)
+            {
+                <li><span class="avatar" aria-hidden="true">@Format.Initialen(m.VollerName)</span><div>@m.VollerName<br /><small>@(m.Abteilung ?? m.Rolle.Text())</small></div></li>
+            }
+        </ul>
+    </section>
+}

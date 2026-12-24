@@ -1,0 +1,55 @@
+@page "/Mitarbeiter"
+@model GevitasZeiterfassung.Pages.Personal.MitarbeiterModel
+@{
+    ViewData["Title"] = "Mitarbeiter";
+}
+<div class="kopfzeile">
+    <div>
+        <h1>Mitarbeiter</h1>
+        <p class="leise">@Model.Mitarbeiter.Count(m => m.IstDa) von @Model.Mitarbeiter.Count(m => m.Person.Aktiv) gerade da</p>
+    </div>
+    <a class="knopf" asp-page="/Personal/MitarbeiterBearbeiten" asp-route-id=""><svg class="i"><use href="#i-plus" /></svg>Mitarbeiter hinzufügen</a>
+</div>
+<section class="karte stapel">
+    <div class="mit-symbol">
+        <svg class="i"><use href="#i-suche" /></svg>
+        <input type="search" placeholder="Name, Nummer, Abteilung oder Rolle suchen" aria-label="Mitarbeiter suchen" data-filter="#mitarbeiter" />
+    </div>
+    <table id="mitarbeiter">
+        <thead>
+            <tr>
+                <th scope="col">Name</th>
+                <th scope="col" class="gruppe">Rolle</th>
+                <th scope="col" class="gruppe">Führungskraft</th>
+                <th scope="col">Status</th>
+                <th scope="col"><span class="nur-vorlesen">Aktionen</span></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var (p, da) in Model.Mitarbeiter)
+            {
+                <tr data-suchtext="@p.Nachname @p.VollerName @p.Personalnummer @p.Abteilung @p.Rolle.Text() @p.Vorgesetzter?.VollerName">
+                    <th scope="row">
+                        <div class="person">
+                            <span class="avatar @(da ? "da" : null)" aria-hidden="true">@Format.Initialen(p.VollerName)</span>
+                            <div>@p.VollerName<small>Nr. @p.Personalnummer@(p.Abteilung is null ? null : ", " + p.Abteilung)</small></div>
+                        </div>
+                    </th>
+                    <td class="gruppe">@p.Rolle.Text()</td>
+                    <td class="gruppe">@(p.Vorgesetzter?.VollerName ?? "–")</td>
+                    <td><span class="marke @(da ? "laeuft" : null)">@(!p.Aktiv ? "ausgeschieden" : da ? "da" : "nicht da")</span></td>
+                    <td>
+                        <div class="aktionen">
+                            <a class="knopf schlicht klein" asp-page="/Zeitwirtschaft/Zeitkorrekturen" asp-route-ma="@p.Id" aria-label="Zeiten von @p.VollerName"><svg class="i"><use href="#i-kalender" /></svg>Zeiten</a>
+                            @if (User.Mindestens(p.Rolle))
+                            {
+                                <a class="knopf schlicht klein" asp-page="/Personal/MitarbeiterBearbeiten" asp-route-id="@p.Id" aria-label="@p.VollerName bearbeiten"><svg class="i"><use href="#i-stift" /></svg>Bearbeiten</a>
+                            }
+                        </div>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    <p class="leer" data-filter-leer hidden><svg class="i"><use href="#i-suche" /></svg>Niemand gefunden.</p>
+</section>

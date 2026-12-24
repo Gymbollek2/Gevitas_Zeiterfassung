@@ -1,0 +1,11 @@
+@page
+@model ErrorModel
+@{
+    ViewData["Title"] = Model.Titel;
+}
+<section class="mitte">
+    <span class="plakette"><svg class="i"><use href="#i-achtung" /></svg></span>
+    <h1>@Model.Titel</h1>
+    <p class="leise">@Model.Text</p>
+    <a class="knopf" href="~/">Zur Startseite</a>
+</section>

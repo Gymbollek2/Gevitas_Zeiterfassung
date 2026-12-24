@@ -1,0 +1,92 @@
+@page "/Berichte/{nummer:int?}"
+@model GevitasZeiterfassung.Pages.Berichte.IndexModel
+@{
+    ViewData["Title"] = Model.Bericht?.Definition.Bezeichnung ?? "Berichte";
+}
+@if (Model.Bericht is not { } bericht)
+{
+    <h1>Berichte</h1>
+    <div class="kacheln">
+        @foreach (var d in BerichtService.Definitionen)
+        {
+            <a class="karte" asp-route-nummer="@d.Nummer">
+                <span class="plakette"><svg class="i"><use href="#i-bericht" /></svg></span>
+                <strong>@d.Bezeichnung</strong>
+                <small>@d.Beschreibung</small>
+            </a>
+        }
+    </div>
+}
+else
+{
+    <a class="zurueck" asp-route-nummer=""><svg class="i"><use href="#i-zurueck" /></svg>Alle Berichte</a>
+    <div class="kopfzeile">
+        <div>
+            <h1>@bericht.Definition.Bezeichnung</h1>
+            <p class="leise">@bericht.Untertitel</p>
+        </div>
+        <div class="knopfreihe">
+            <a class="knopf schlicht klein" asp-page-handler="Csv" asp-route-ma="@Model.Fremd" asp-route-von="@Format.Iso(Model.Von!.Value)" asp-route-bis="@Format.Iso(Model.Bis!.Value)" asp-route-jahr="@Model.Jahr"><svg class="i"><use href="#i-laden" /></svg>Für Excel</a>
+            <button type="button" class="knopf schlicht klein" data-drucken><svg class="i"><use href="#i-drucken" /></svg>Drucken oder PDF</button>
+        </div>
+    </div>
+    @if (!Model.FuerAlle)
+    {
+        <form method="get" class="filter karte nicht-drucken">
+            <partial name="_Personenwahl" model="Model" />
+            @if (Model.MitJahr)
+            {
+                <label>Jahr <input type="number" name="jahr" value="@Model.Jahr" min="2001" max="2099" required /></label>
+            }
+            else
+            {
+                <label>Von <input type="date" name="von" value="@Format.Iso(Model.Von!.Value)" required data-von /></label>
+                <label>Bis <input type="date" name="bis" value="@Format.Iso(Model.Bis!.Value)" required data-bis /></label>
+            }
+            <button type="submit" class="knopf">Anzeigen</button>
+        </form>
+    }
+    <section class="karte stapel">
+        @if (bericht.Zeilen.Count == 0)
+        {
+            <p class="leer"><svg class="i"><use href="#i-ok" /></svg>In diesem Zeitraum gibt es keine Einträge.</p>
+        }
+        else
+        {
+            <div class="rollen" tabindex="0" role="group" aria-label="@bericht.Definition.Bezeichnung">
+                <table class="bericht">
+                    <thead>
+                        <tr>
+                            @foreach (var spalte in bericht.Spalten)
+                            {
+                                <th scope="col">@spalte</th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var zeile in bericht.Zeilen)
+                        {
+                            <tr>
+                                @for (var i = 0; i < zeile.Zellen.Count; i++)
+                                {
+                                    if (i == 0 && zeile.Ampel is not null)
+                                    {
+                                        <td><span class="ampel @zeile.Ampel">@zeile.Zellen[i]</span></td>
+                                    }
+                                    else
+                                    {
+                                        <td>@zeile.Zellen[i].Replace("–", "\u2060–\u2060")</td>
+                                    }
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        @foreach (var hinweis in bericht.Hinweise)
+        {
+            <small>@hinweis</small>
+        }
+    </section>
+}

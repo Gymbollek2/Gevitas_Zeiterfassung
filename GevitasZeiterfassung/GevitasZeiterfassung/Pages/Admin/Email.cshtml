@@ -1,0 +1,40 @@
+@page "/Email"
+@model GevitasZeiterfassung.Pages.Admin.EmailModel
+@{
+    ViewData["Title"] = "E-Mail-Versand";
+}
+<h1>E-Mail-Versand</h1>
+<div class="spalten">
+    <section class="karte">
+        @if (Model.Absender is null)
+        {
+            <p class="leer"><svg class="i"><use href="#i-mail" /></svg><span>Der Versand ist noch nicht eingerichtet.<br />Wie das geht, steht in <code>docs/azure.md</code>.</span></p>
+        }
+        else
+        {
+            <form method="post" class="stapel">
+                <div class="kopfzeile"><h2>Versand über @Model.Versand</h2><span class="marke laeuft">aktiv</span></div>
+                <div class="feld">
+                    <span>Absender</span>
+                    <p class="leise umbruch">@Model.Absender</p>
+                </div>
+                <div class="feld">
+                    <label for="an">Testmail an</label>
+                    <input id="an" name="an" type="email" value="@Model.EigeneAdresse" required />
+                </div>
+                <button type="submit" class="knopf">Testmail senden</button>
+            </form>
+        }
+    </section>
+    <section class="karte stapel">
+        <h2>Automatische Mails</h2>
+        <ul class="liste">
+            <li><span class="plakette"><svg class="i"><use href="#i-team" /></svg></span><div>Zugang angelegt<br /><small>mit der Personalnummer, ohne Passwort</small></div></li>
+            <li><span class="plakette"><svg class="i"><use href="#i-schloss" /></svg></span><div>Passwort geändert<br /><small>auch nach dem Zurücksetzen</small></div></li>
+            <li><span class="plakette"><svg class="i"><use href="#i-uhr" /></svg></span><div>Ausstempeln vergessen<br /><small>in den Einstellungen abschaltbar</small></div></li>
+            <li><span class="plakette"><svg class="i"><use href="#i-antrag" /></svg></span><div>Anträge<br /><small>neu an die Führungskraft, die Entscheidung zurück</small></div></li>
+            <li><span class="plakette"><svg class="i"><use href="#i-stift" /></svg></span><div>Änderungen durch die Personalabteilung<br /><small>an Zeiten, Konten oder Abwesenheiten</small></div></li>
+            <li><span class="plakette"><svg class="i"><use href="#i-person" /></svg></span><div>Neues im Team<br /><small>wenn Führungskraft oder Vertretung wechselt</small></div></li>
+        </ul>
+    </section>
+</div>

@@ -1,0 +1,227 @@
+@model ZeitkorrekturenModel
+@{
+    var tag = Model.Auswahl!;
+    var e = tag.Ergebnis;
+    var iso = Format.Iso(tag.Datum);
+    var freigaben = new (AntragsArt Art, string Code, string Name)[]
+    {
+        (AntragsArt.ArbeitUeber10Stunden, Regelcodes.ArbeitUeber10Stunden, "Arbeit > 10 Std."),
+        (AntragsArt.ArbeitVorRahmen, Regelcodes.ArbeitVorRahmen, "Arbeit vor Rahmen"),
+        (AntragsArt.ArbeitNachRahmen, Regelcodes.ArbeitNachRahmen, "Arbeit nach Rahmen")
+    };
+    var freigabeNoetig = freigaben.Any(f => e.Hinweise.Any(h => h.Code == f.Code));
+    string? Gespeichert(int? id) => tag.Buchungen.FirstOrDefault(b => b.Id == id) is { } b ? $"{Format.Spanne(b)}, {b.Art.Text()}" : null;
+    var rechnung = new (string Name, int Minuten)[]
+    {
+        ("Gebucht", e.AnwesenheitMinuten), ("Pause ergänzt", -e.PausenabzugMinuten), ("Über 10 Stunden gekappt", -e.GekappteMinuten),
+        ("Wegezeit", e.WegezeitAufArbeitszeit), ("Krank untertägig", e.KrankGutschrift), (e.Abwesenheit?.Name ?? "", e.AbwesenheitsGutschrift)
+    };
+}
+<section class="karte stapel" id="tag">
+    <div class="kopfzeile">
+        <h2>@(tag.Datum == Model.Heute ? "Heute, " : null)@Format.TagLang(tag.Datum)</h2>
+        <nav class="blaettern" aria-label="Tag wechseln">
+            <a class="knopf schlicht klein nur-symbol" asp-page="/Zeitwirtschaft/Zeitkorrekturen" asp-route-tag="@Format.Iso(tag.Datum.AddDays(-1))" asp-route-ma="@Model.Fremd" aria-label="Voriger Tag"><svg class="i"><use href="#i-zurueck" /></svg></a>
+            <a class="knopf schlicht klein nur-symbol" asp-page="/Zeitwirtschaft/Zeitkorrekturen" asp-route-tag="@Format.Iso(tag.Datum.AddDays(1))" asp-route-ma="@Model.Fremd" aria-label="Nächster Tag"><svg class="i"><use href="#i-vor" /></svg></a>
+        </nav>
+    </div>
+    <partial name="_Fehler" />
+    @if (tag.Feiertag is not null || e.Abwesenheit is not null)
+    {
+        <p>
+            @if (tag.Feiertag is not null)
+            {
+                <span class="marke">@tag.Feiertag</span>
+            }
+            @if (e.Abwesenheit is { } abwesend)
+            {
+                <span class="kuerzel @Format.Farbe(abwesend.Farbe, abwesend.Genehmigt)">@abwesend.Name@(abwesend.Genehmigt ? null : " (beantragt)")</span>
+            }
+        </p>
+    }
+    @foreach (var hinweis in e.Hinweise)
+    {
+        <p class="hinweis"><svg class="i"><use href="#i-achtung" /></svg><span>@hinweis.Text.</span></p>
+    }
+    <div class="spalten">
+        <div class="stapel">
+            @if (Model.Bearbeitbar)
+            {
+                <form method="post" asp-page="/Zeitwirtschaft/Zeitkorrekturen" asp-page-handler="Speichern" asp-route-tag="@iso" asp-route-ma="@Model.Fremd" class="stapel" data-zeilen>
+                    <div class="zeilen">
+                        <div class="zeile kopf" aria-hidden="true"><span>Beginn</span><span>Ende</span><span>Eigenschaft</span></div>
+                        @for (var i = 0; i < Model.Zeilen.Count; i++)
+                        {
+                            <partial name="_Zeile" model="@((i.ToString(), Model.Zeilen[i], Gespeichert(Model.Zeilen[i].Id)))" />
+                        }
+                    </div>
+                    <template><partial name="_Zeile" model="@(("#", new BuchungEingabe(), (string?)null))" /></template>
+                    <div class="knopfreihe">
+                        <button type="submit" class="knopf" data-uebernehmen>Speichern</button>
+                        <button type="button" class="knopf schlicht" data-zeile-neu><svg class="i"><use href="#i-plus" /></svg>Weitere Zeile</button>
+                    </div>
+                    <dialog aria-labelledby="uebernehmen-titel">
+                        <div class="stapel">
+                            <h2 id="uebernehmen-titel">Änderungen übernehmen?</h2>
+                            <ul class="aenderungen"></ul>
+                            <div class="feld">
+                                <label for="bemerkung">Bemerkung (freiwillig)</label>
+                                <input id="bemerkung" name="bemerkung" maxlength="1000" autocomplete="off" />
+                            </div>
+                            <div class="knopfreihe">
+                                <button type="button" class="knopf schlicht" data-schliessen>Abbrechen</button>
+                                <button type="submit" class="knopf">Übernehmen</button>
+                            </div>
+                        </div>
+                    </dialog>
+                </form>
+            }
+            else
+            {
+                if (tag.Buchungen.Count > 0)
+                {
+                    <partial name="_Zeiten" model="@((tag.Buchungen, Model.LaufendeId))" />
+                }
+                <p class="leise">@(tag.IstZukunft
+                    ? "Zeiten kannst du erst eintragen, wenn der Tag da ist."
+                    : $"Zeiten lassen sich {Model.RueckwirkendeTage} Tage rückwirkend ändern. Für ältere Tage hilft dir die Personalabteilung.")</p>
+            }
+            <a class="mit-pfeil" asp-page="/Antraege/Abwesenheit" asp-route-von="@iso" asp-route-bis="@iso" asp-route-ma="@Model.Fremd"><svg class="i"><use href="#i-kalender" /></svg>Abwesenheit eintragen</a>
+        </div>
+        @if (!tag.IstZukunft)
+        {
+            <div class="stapel">
+            <dl class="rechnung">
+                @foreach (var (name, minuten) in rechnung.Where(r => r.Minuten != 0))
+                {
+                    <div><dt>@name</dt><dd>@Zeitformat.Dauer(minuten)</dd></div>
+                }
+                <div class="summe"><dt>Gewertete Zeit</dt><dd>@Zeitformat.Dauer(e.ArbeitszeitMinuten)</dd></div>
+                @if (e.SollMinuten > 0)
+                {
+                    <div><dt>Sollzeit</dt><dd>@Zeitformat.Dauer(e.SollMinuten)</dd></div>
+                }
+            </dl>
+            <h3>Kontostand am Ende des Tages</h3>
+            <dl class="rechnung">
+                <div><dt>Gleitzeit</dt><dd class="@Format.SaldoKlasse(tag.Saldo)">@Format.Saldo(tag.Saldo)</dd></div>
+                <div><dt>Wegezeit</dt><dd>@Zeitformat.Dauer(tag.Wegezeit)</dd></div>
+                <div><dt>Sonderarbeitszeit</dt><dd>@Zeitformat.Dauer(tag.Sonderarbeitszeit)</dd></div>
+            </dl>
+            </div>
+        }
+    </div>
+    <div class="klappen">
+        @if (Model.IstSelbst && !tag.IstZukunft)
+        {
+            <details open="@freigabeNoetig" id="freigabe">
+                <summary><svg class="i"><use href="#i-schloss" /></svg>Freigabe beantragen</summary>
+                <form method="post" asp-page="/Zeitwirtschaft/Zeitkorrekturen" asp-page-handler="Freigabe" asp-route-tag="@iso" class="stapel">
+                    <p class="leise">Die Zeit zählt sofort. Lehnt deine Führungskraft ab, wird sie wieder abgezogen.</p>
+                    @foreach (var (art, _, name) in freigaben)
+                    {
+                        var hat = tag.Berechtigung?.Hat(art) == true;
+                        var antrag = Model.Freigaben.FirstOrDefault(f => f.Art == art);
+                        <label class="haken">
+                            <input type="checkbox" name="arten" value="@art" checked="@hat" disabled="@hat" />
+                            @name
+                            @if (antrag is not null && antrag.Status != AntragsStatus.Zurueckgezogen)
+                            {
+                                <span class="marke @Format.StatusKlasse(antrag.Status)">@antrag.StatusText</span>
+                            }
+                        </label>
+                    }
+                    <div class="feld">
+                        <label for="freigabe-bemerkung">Grund (freiwillig)</label>
+                        <input id="freigabe-bemerkung" name="bemerkung" maxlength="1000" autocomplete="off" />
+                    </div>
+                    <button type="submit" class="knopf">Antrag stellen</button>
+                </form>
+            </details>
+        }
+        @if (Model.UebertragMoeglich)
+        {
+            <details>
+                <summary><svg class="i"><use href="#i-koffer" /></svg>Resturlaub übertragen</summary>
+                <form method="post" asp-page="/Zeitwirtschaft/Zeitkorrekturen" asp-page-handler="Uebertrag" asp-route-tag="@iso" class="stapel">
+                    <p class="leise">Resturlaub aus dem Vorjahr verfällt nach dem @Zeitformat.Datum(UrlaubOptions.Datum(tag.Datum.Year, Model.Urlaub.Verfall)). Auf Antrag bleibt er dir bis @Zeitformat.Datum(UrlaubOptions.Datum(tag.Datum.Year, Model.Urlaub.VerlaengerterVerfall)). Darüber entscheiden deine Führungskraft und danach die Bereichsleitung.</p>
+                    @if (Model.UebertragBeantragt)
+                    {
+                        <p>Du hast die Übertragung für dieses Jahr schon beantragt. <a asp-page="/Antraege/Index" asp-route-filter="@AntragsFilter.Alle">Anträge ansehen</a></p>
+                    }
+                    else
+                    {
+                        <div class="feld">
+                            <label for="uebertrag-bemerkung">Grund (freiwillig)</label>
+                            <input id="uebertrag-bemerkung" name="bemerkung" maxlength="1000" autocomplete="off" />
+                        </div>
+                        <button type="submit" class="knopf">Antrag stellen</button>
+                    }
+                </form>
+            </details>
+        }
+        @if (Model.IstSelbst && !tag.IstZukunft)
+        {
+            <details>
+                <summary><svg class="i"><use href="#i-wechsel" /></svg>Stunden umbuchen</summary>
+                <form method="post" asp-page="/Zeitwirtschaft/Zeitkorrekturen" asp-page-handler="Umbuchen" asp-route-tag="@iso" class="stapel">
+                    <p class="leise">Verschiebt Guthaben auf dein Gleitzeitkonto. Rückgängig machen kann das nur die Personalabteilung.</p>
+                    <div class="felder">
+                        <div class="feld">
+                            <label for="quelle">Vom Konto</label>
+                            <select id="quelle" name="quelle">
+                                <option value="@Konto.Sonderarbeitszeit">Sonderarbeitszeit (@Zeitformat.Dauer(tag.Sonderarbeitszeit) Std.)</option>
+                                <option value="@Konto.Wegezeit">Wegezeit (@Zeitformat.Dauer(tag.Wegezeit) Std.)</option>
+                            </select>
+                        </div>
+                        <div class="feld">
+                            <label for="stunden">Stunden</label>
+                            <input id="stunden" name="stunden" placeholder="2:30" inputmode="text" pattern="\d{1,4}(:[0-5]\d)?" title="Zum Beispiel 2:30" required autocomplete="off" />
+                        </div>
+                        <div class="feld">
+                            <label for="datum">Zum</label>
+                            @* Buchungen von heute stehen erst morgen im Konto, deshalb ist gestern vorgeschlagen. *@
+                            <input id="datum" name="datum" type="date" value="@Format.Iso(tag.Datum == Model.Heute ? tag.Datum.AddDays(-1) : tag.Datum)" max="@Format.Iso(Model.Heute)" required />
+                        </div>
+                        <div class="feld">
+                            <label for="umbuchung-bemerkung">Bemerkung (freiwillig)</label>
+                            <input id="umbuchung-bemerkung" name="bemerkung" maxlength="1000" autocomplete="off" />
+                        </div>
+                    </div>
+                    <button type="submit" class="knopf" data-bestaetigen="Die Stunden werden sofort auf dein Gleitzeitkonto gebucht.">Umbuchen</button>
+                </form>
+            </details>
+        }
+        <details open="@(tag.Bemerkung is not null)">
+            <summary><svg class="i"><use href="#i-notiz" /></svg>Bemerkung zum Tag</summary>
+            <form method="post" asp-page="/Zeitwirtschaft/Zeitkorrekturen" asp-page-handler="Bemerkung" asp-route-tag="@iso" asp-route-ma="@Model.Fremd" class="stapel">
+                <textarea name="text" rows="3" maxlength="1000" aria-label="Bemerkung zum Tag" placeholder="Zum Beispiel Dienstreise oder Schulung">@tag.Bemerkung</textarea>
+                <button type="submit" class="knopf">Bemerkung speichern</button>
+            </form>
+        </details>
+        <details>
+            <summary><svg class="i"><use href="#i-verlauf" /></svg>Buchungsverlauf<span class="anzahl">@Model.Verlauf.Count</span></summary>
+            @if (Model.Verlauf.Count == 0)
+            {
+                <p class="leise">An diesem Tag wurde noch nichts gebucht.</p>
+            }
+            else
+            {
+                <ul class="verlauf">
+                    @foreach (var p in Model.Verlauf)
+                    {
+                        <li>
+                            <strong>@p.Details</strong>
+                            @if (p.Bemerkung is not null)
+                            {
+                                <span>@p.Bemerkung</span>
+                            }
+                            <small>@Zeitformat.Zeitpunkt(p.Zeitpunkt) Uhr, @p.AusgefuehrtVonName</small>
+                        </li>
+                    }
+                </ul>
+                <small>P10 steht für Kommen, P11 für eine Wechselbuchung, P20 für Gehen.</small>
+            }
+        </details>
+    </div>
+</section>

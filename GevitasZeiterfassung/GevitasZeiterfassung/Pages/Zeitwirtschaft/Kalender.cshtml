@@ -1,0 +1,86 @@
+@page "/Kalender"
+@model KalenderModel
+@{
+    ViewData["Title"] = "Monatskalender";
+    var leer = ((int)Model.Monatsbeginn.DayOfWeek + 6) % 7;
+}
+<div class="kopfzeile">
+    <div>
+        <h1>Monatskalender</h1>
+        @if (!Model.IstSelbst)
+        {
+            <p class="leise">Abwesenheiten von @Model.Person.VollerName</p>
+        }
+    </div>
+    <form method="get" class="filter">
+        <partial name="_Personenwahl" model="Model" />
+        <input type="hidden" name="monat" value="@Format.MonatIso(Model.Monatsbeginn)" />
+    </form>
+</div>
+<section class="karte stapel" data-kalender>
+    <div class="kopfzeile">
+        <h2>@Format.Monat(Model.Monatsbeginn)</h2>
+        <partial name="_Monatswahl" model="new MonatswahlModel(Model.Monatsbeginn, Model.Fremd)" />
+    </div>
+    <partial name="_Kalenderauswahl" model="Model" />
+    <div class="monatskalender">
+        @foreach (var tag in new[] { "Mo", "Di", "Mi", "Do", "Fr", "Sa", "So" })
+        {
+            <span class="wochentag" aria-hidden="true">@tag</span>
+        }
+        @for (var i = 0; i < leer; i++)
+        {
+            <span></span>
+        }
+        @foreach (var tag in Model.Tage)
+        {
+            var a = tag.Abwesenheit;
+            <button type="button" class="@(tag.IstArbeitstag ? null : "frei") @(tag.Datum == Model.Heute ? "heute" : null)" aria-pressed="false"
+                    data-tag="@Format.Iso(tag.Datum)" data-eintrag="@a?.Id"
+                    aria-label="@Format.TagLang(tag.Datum)@(tag.Feiertag is null ? null : ", " + tag.Feiertag)@(a is null ? null : ", " + a.Art!.Name)@(a?.Status == AbwesenheitsStatus.Beantragt ? ", beantragt" : null)">
+                <span class="nummer">@tag.Datum.Day</span>
+                @if (tag.Feiertag is not null)
+                {
+                    <small class="nur-breit">@tag.Feiertag</small>
+                }
+                @if (a is not null)
+                {
+                    <span class="kuerzel @Format.Farbe(a.Art!.Farbe, a.Status == AbwesenheitsStatus.Genehmigt)"><span class="nur-breit">@a.Art.Name</span><span class="nur-schmal">@Format.Kuerzel(a.ArtCode)</span></span>
+                }
+            </button>
+        }
+    </div>
+</section>
+<section class="karte stapel">
+    <h2>Einträge im @Format.Monat(Model.Monatsbeginn)</h2>
+    @if (!Model.Abwesenheiten.Any())
+    {
+        <p class="leer"><svg class="i"><use href="#i-kalender" /></svg>In diesem Monat ist nichts eingetragen.</p>
+    }
+    else
+    {
+        <ul class="eintraege">
+            @foreach (var a in Model.Abwesenheiten)
+            {
+                var offen = a.Status == AbwesenheitsStatus.Beantragt;
+                <li>
+                    <span class="kuerzel @Format.Farbe(a.Art!.Farbe, !offen)">@a.ArtCode</span>
+                    <div>
+                        <strong>@a.Art.Name</strong>
+                        <small>@Zeitformat.Zeitraum(a.Von, a.Bis)@(a.Bemerkung is null ? null : ", " + a.Bemerkung)</small>
+                    </div>
+                    <span class="marke @(offen ? "wartet" : "laeuft")">@(offen ? "Beantragt" : "Genehmigt")</span>
+                    <div class="aktionen">
+                        @if (User.Mindestens(Rolle.Personal) && a.Art.UmbuchenNach is not null)
+                        {
+                            <form method="post" asp-page-handler="Umbuchen" asp-route-id="@a.Id" asp-route-monat="@Format.MonatIso(Model.Monatsbeginn)" asp-route-ma="@Model.Fremd">
+                                <button type="submit" class="knopf schlicht klein" data-bestaetigen="Der Eintrag wird als @a.Art.UmbuchenNach gebucht, weil der Nachweis vorliegt.">Nachweis liegt vor</button>
+                            </form>
+                        }
+                        <a class="knopf schlicht klein" asp-page="/Antraege/Loeschen" asp-route-id="@a.Id" asp-route-ma="@Model.Fremd">@(offen ? "Zurückziehen" : "Löschen")</a>
+                    </div>
+                </li>
+            }
+        </ul>
+    }
+</section>

@@ -1,0 +1,33 @@
+@page "/Antraege"
+@model GevitasZeiterfassung.Pages.Antraege.IndexModel
+@{
+    ViewData["Title"] = "Anträge";
+}
+<div class="kopfzeile">
+    <h1>Anträge</h1>
+    <a class="knopf" asp-page="/Antraege/Abwesenheit"><svg class="i"><use href="#i-plus" /></svg>Abwesenheit beantragen</a>
+</div>
+<partial name="_Antragsfilter" model="Model" />
+<section class="karte">
+    @if (Model.Antraege.Count == 0)
+    {
+        <p class="leer"><svg class="i"><use href="#i-antrag" /></svg>@(Model.Filter == AntragsFilter.Offen ? "Du hast keine offenen Anträge." : "Hier gibt es keine Anträge.")</p>
+    }
+    else
+    {
+        <ul class="eintraege">
+            @foreach (var a in Model.Antraege)
+            {
+                <li>
+                    <partial name="_Antrag" model="a" />
+                    @if (a.Status == AntragsStatus.Offen)
+                    {
+                        <form method="post" class="aktionen" asp-page-handler="Zurueckziehen" asp-route-id="@a.Id" asp-route-filter="@Model.Filter" asp-route-ab="@Model.Ab">
+                            <button type="submit" class="knopf schlicht klein" data-bestaetigen="Dein Antrag wird zurückgezogen und muss dann nicht mehr entschieden werden.">Zurückziehen</button>
+                        </form>
+                    }
+                </li>
+            }
+        </ul>
+    }
+</section>

@@ -1,0 +1,7 @@
+@* Zeitraum im Kalender anklicken, dann eintragen oder löschen. site.js ergänzt die Links um die gewählten Tage. *@
+@model PersonSeite
+<div class="auswahlleiste">
+    <p class="leise" data-gewaehlt aria-live="polite">Klicke auf den ersten und den letzten Tag.</p>
+    <a class="knopf schlicht klein" asp-page="/Antraege/Loeschen" asp-route-ma="@Model.Fremd" data-loeschen hidden><svg class="i"><use href="#i-papierkorb" /></svg>Eintrag löschen</a>
+    <a class="knopf klein" asp-page="/Antraege/Abwesenheit" asp-route-ma="@Model.Fremd" data-hinzufuegen><svg class="i"><use href="#i-plus" /></svg>Eintrag hinzufügen</a>
+</div>

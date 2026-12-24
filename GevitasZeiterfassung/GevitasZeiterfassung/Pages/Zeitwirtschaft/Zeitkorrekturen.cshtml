@@ -1,0 +1,102 @@
+@page "/Zeitkorrekturen"
+@model ZeitkorrekturenModel
+@{
+    ViewData["Title"] = "Zeitkorrekturen";
+    var bisHeute = Model.Tage.Where(t => !t.IstZukunft).ToList();
+    var stand = bisHeute.LastOrDefault();
+}
+<div class="kopfzeile">
+    <div>
+        <h1>Zeitkorrekturen</h1>
+        @if (!Model.IstSelbst)
+        {
+            <p class="leise">Zeiten von @Model.Person.VollerName</p>
+        }
+    </div>
+    <form method="get" class="filter">
+        <partial name="_Personenwahl" model="Model" />
+        <input type="hidden" name="monat" value="@Format.MonatIso(Model.Monatsbeginn)" />
+    </form>
+</div>
+@if (Model.Auswahl is not null)
+{
+    <partial name="_Tag" model="Model" />
+}
+<section class="karte stapel">
+    <div class="kopfzeile">
+        <h2>@Format.Monat(Model.Monatsbeginn)</h2>
+        <partial name="_Monatswahl" model="new MonatswahlModel(Model.Monatsbeginn, Model.Fremd)" />
+    </div>
+    @if (stand is not null)
+    {
+        <dl class="kennzahlen">
+            <div><dt>Arbeitszeit</dt><dd class="wert">@Zeitformat.Dauer(bisHeute.Sum(t => t.Ergebnis.ArbeitszeitMinuten))</dd></div>
+            @{
+                var differenz = bisHeute.Where(t => t.Datum >= Model.Person.Erfassungsbeginn).Sum(t => t.Ergebnis.SaldoDelta);
+            }
+            <div><dt>In diesem Monat</dt><dd class="wert @Format.SaldoKlasse(differenz)">@Format.Saldo(differenz)</dd></div>
+            <div><dt>Gleitzeitkonto</dt><dd class="wert @Format.SaldoKlasse(stand.Saldo)">@Format.Saldo(stand.Saldo)</dd></div>
+        </dl>
+    }
+    <table class="monat">
+        <thead>
+            <tr>
+                <th scope="col">Tag</th>
+                <th scope="col">Zeiten</th>
+                <th scope="col" class="tagesband"><span class="skala" aria-label="Tagesverlauf"><span>0</span><span>6</span><span>12</span><span>18</span><span>24 Uhr</span></span></th>
+                <th scope="col" class="zahl">Stunden</th>
+                <th scope="col" class="zahl">Saldo</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var tag in Model.Tage)
+            {
+                var e = tag.Ergebnis;
+                var zaehlt = !tag.IstZukunft && tag.Datum >= Model.Person.Erfassungsbeginn;
+                <tr class="@(tag.IstArbeitstag ? null : "frei") @(tag.IstZukunft ? "zukunft" : null)" aria-current="@(tag.Datum == Model.Tag ? "date" : null)">
+                    <th scope="row"><a asp-page="/Zeitwirtschaft/Zeitkorrekturen" asp-route-tag="@Format.Iso(tag.Datum)" asp-route-ma="@Model.Fremd">@Format.Tag(tag.Datum)</a></th>
+                    <td>
+                        @if (tag.Buchungen.Count > 0)
+                        {
+                            <partial name="_Zeiten" model="@((tag.Buchungen, Model.LaufendeId))" />
+                        }
+                        @if (e.Abwesenheit is { } abwesend)
+                        {
+                            <span class="kuerzel @Format.Farbe(abwesend.Farbe, abwesend.Genehmigt)">@abwesend.Name@(abwesend.Genehmigt ? null : " (beantragt)")</span>
+                        }
+                        else if (tag.Feiertag is not null)
+                        {
+                            <small>@tag.Feiertag</small>
+                        }
+                        @foreach (var hinweis in e.Hinweise.Where(h => h.Code is not (Regelcodes.PauseErgaenzt or Regelcodes.FehlendeGehenBuchung)))
+                        {
+                            <small class="warnung">@hinweis.Text</small>
+                        }
+                    </td>
+                    <td class="tagesband">
+                        @if (!tag.IstZukunft)
+                        {
+                            @* 1440 Einheiten = Minuten eines Tages; Nachtschichten laufen bis Mitternacht. *@
+                            <svg viewBox="0 0 1440 12" preserveAspectRatio="none" aria-hidden="true">
+                                <rect class="bahn" width="1440" height="12" />
+                                @foreach (var b in tag.Buchungen.Where(b => b.Ende is not null))
+                                {
+                                    var von = Zeitformat.Minuten(b.Beginn);
+                                    var bis = b.EndetAmFolgetag ? 1440 : Zeitformat.Minuten(b.Ende!.Value);
+                                    <rect class="@(b.Art == BuchungsArt.Wegezeit ? "wege" : "arbeit")" x="@von" width="@(bis - von)" height="12" />
+                                }
+                            </svg>
+                        }
+                    </td>
+                    <td class="zahl">@(tag.IstZukunft || (e.ArbeitszeitMinuten == 0 && e.SollMinuten == 0) ? null : Zeitformat.Dauer(e.ArbeitszeitMinuten))</td>
+                    <td class="zahl">
+                        @if (zaehlt && (e.SollMinuten > 0 || e.SaldoDelta != 0))
+                        {
+                            <span class="@Format.SaldoKlasse(e.SaldoDelta)">@Format.Saldo(e.SaldoDelta)</span>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</section>

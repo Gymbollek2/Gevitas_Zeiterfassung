@@ -1,0 +1,15 @@
+bin/
+obj/
+.vs/
+.idea/
+*.user
+TestResults/
+
+# Persönliche Zugangsdaten für den eigenen Rechner
+appsettings.Local.json
+
+# Lokale Datenbanken enthalten Personaldaten
+*.db
+*.db-shm
+*.db-wal
+*.db.*.bak

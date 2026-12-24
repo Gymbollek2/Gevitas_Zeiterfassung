@@ -1,0 +1,87 @@
+@page "/Kontokorrekturen"
+@model GevitasZeiterfassung.Pages.Personal.KontokorrekturenModel
+@{
+    ViewData["Title"] = "Kontokorrekturen";
+}
+<div class="kopfzeile">
+    <div>
+        <h1>Kontokorrekturen</h1>
+        <p class="leise">Konten von @Model.Person.VollerName</p>
+    </div>
+    <form method="get" class="filter">
+        <partial name="_Personenwahl" model="Model" />
+    </form>
+</div>
+<section class="karte stapel">
+    <dl class="kennzahlen">
+        <div><dt>Gleitzeit</dt><dd class="wert @Format.SaldoKlasse(Model.Stand.Saldo)">@Format.Saldo(Model.Stand.Saldo)</dd></div>
+        <div><dt>Wegezeit</dt><dd class="wert">@Zeitformat.Dauer(Model.Stand.Wegezeit)</dd></div>
+        <div><dt>Sonderarbeitszeit</dt><dd class="wert">@Zeitformat.Dauer(Model.Stand.Sonderarbeitszeit)</dd></div>
+    </dl>
+    @if (Model.IstSelbst)
+    {
+        <p class="leise">Dein eigenes Konto muss jemand anderes aus der Personalabteilung korrigieren. Wähle oben eine andere Person.</p>
+    }
+    else
+    {
+        <form method="post" class="stapel" asp-route-ma="@Model.Fremd">
+            <div class="felder">
+                <div class="feld">
+                    <label for="konto">Konto</label>
+                    <select id="konto" name="konto">
+                        @foreach (var konto in Enum.GetValues<Konto>())
+                        {
+                            <option value="@konto">@konto.Text()</option>
+                        }
+                    </select>
+                </div>
+                <div class="feld">
+                    <label for="stunden">Stunden</label>
+                    <input id="stunden" name="stunden" placeholder="2:30 oder -1:15" pattern="-?\d{1,4}(:[0-5]\d)?" title="Zum Beispiel 2:30 oder -1:15" required autocomplete="off" />
+                </div>
+                <div class="feld">
+                    <label for="datum">Zum</label>
+                    <input id="datum" name="datum" type="date" value="@Format.Iso(Model.Heute)" required />
+                </div>
+                <div class="feld">
+                    <label for="bemerkung">Begründung</label>
+                    <input id="bemerkung" name="bemerkung" maxlength="1000" required autocomplete="off" />
+                </div>
+            </div>
+            <button type="submit" class="knopf">Korrektur buchen</button>
+        </form>
+    }
+</section>
+<section class="karte stapel">
+    <h2>Bisherige Kontobuchungen</h2>
+    @if (Model.Buchungen.Count == 0)
+    {
+        <p class="leer"><svg class="i"><use href="#i-wechsel" /></svg>Hier wurde noch nichts gebucht.</p>
+    }
+    else
+    {
+        <ul class="eintraege">
+            @foreach (var vorgang in Model.Buchungen.GroupBy(b => b.Vorgang))
+            {
+                var b = vorgang.First();
+                <li>
+                    <div>
+                        <strong>@b.Text</strong>
+                        <span>@string.Join(", ", vorgang.Select(v => $"{v.Konto.Text()} {Format.Saldo(v.Minuten)}"))</span>
+                        <small>zum @Zeitformat.Datum(b.Datum)@(b.Bemerkung is null ? null : ", " + b.Bemerkung)</small>
+                    </div>
+                    @if (b.Storniert)
+                    {
+                        <span class="marke">Storniert</span>
+                    }
+                    else if (!Model.IstSelbst)
+                    {
+                        <form method="post" class="aktionen" asp-page-handler="Stornieren" asp-route-ma="@Model.Fremd" asp-route-vorgang="@b.Vorgang">
+                            <button type="submit" class="knopf schlicht klein" data-bestaetigen="Die Buchung wird rückgängig gemacht und @Model.Person.Vorname bekommt eine Nachricht.">Stornieren</button>
+                        </form>
+                    }
+                </li>
+            }
+        </ul>
+    }
+</section>

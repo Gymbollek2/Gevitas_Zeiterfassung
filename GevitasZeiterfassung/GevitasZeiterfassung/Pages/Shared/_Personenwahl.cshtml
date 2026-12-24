@@ -1,0 +1,10 @@
+@model PersonSeite
+@if (Model.Personen.Count > 1)
+{
+    <select name="ma" aria-label="Person wählen" data-absenden>
+        @foreach (var p in Model.Personen)
+        {
+            <option value="@p.Id" selected="@(p.Id == Model.Person.Id)">@p.AnzeigeName@(p.Aktiv ? null : " (ausgeschieden)")</option>
+        }
+    </select>
+}

@@ -1,0 +1,50 @@
+@page
+@model LoeschenModel
+@{
+    var a = Model.Abwesenheit;
+    var offen = a.Status == AbwesenheitsStatus.Beantragt;
+    var (titel, knopf, text) = (offen, Model.IstSelbst) switch
+    {
+        (true, true) => ("Antrag zurückziehen", "Zurückziehen", "Über diesen Antrag wurde noch nicht entschieden. Er wird zurückgezogen und verschwindet auch bei deiner Führungskraft."),
+        (false, true) => ("Abwesenheit löschen", "Löschung beantragen", "Diese Abwesenheit ist schon genehmigt. Deshalb muss auch die Löschung genehmigt werden, bis dahin gilt sie weiter."),
+        _ => ("Abwesenheit löschen", "Löschen", $"Die Löschung gilt sofort, {Model.Person.Vorname} bekommt eine Nachricht.")
+    };
+    ViewData["Title"] = titel;
+}
+<a class="zurueck" asp-page="/Zeitwirtschaft/Kalender" asp-route-ma="@Model.Fremd" asp-route-monat="@Format.MonatIso(a.Von)"><svg class="i"><use href="#i-zurueck" /></svg>Monatskalender</a>
+<h1>@titel</h1>
+<section class="karte schmal">
+    <form method="post" class="stapel" asp-route-id="@a.Id" asp-route-ma="@Model.Fremd">
+        <div class="person">
+            <span class="kuerzel @Format.Farbe(a.Art!.Farbe, !offen)">@Format.Kuerzel(a.ArtCode)</span>
+            <div>@a.Art.Name<small>@Zeitformat.Zeitraum(a.Von, a.Bis)@(Model.IstSelbst ? null : ", " + Model.Person.VollerName)</small></div>
+        </div>
+        <p class="leise">@text</p>
+        @if (offen || a.Von == a.Bis)
+        {
+            <input type="hidden" name="von" value="@Format.Iso(a.Von)" />
+            <input type="hidden" name="bis" value="@Format.Iso(a.Bis)" />
+        }
+        else
+        {
+            <div class="felder zwei">
+                <div class="feld">
+                    <label for="von">Löschen ab</label>
+                    <input id="von" name="von" type="date" value="@Format.Iso(Model.Von!.Value)" min="@Format.Iso(a.Von)" max="@Format.Iso(a.Bis)" required data-von />
+                </div>
+                <div class="feld">
+                    <label for="bis">Löschen bis</label>
+                    <input id="bis" name="bis" type="date" value="@Format.Iso(Model.Bis!.Value)" min="@Format.Iso(a.Von)" max="@Format.Iso(a.Bis)" required data-bis />
+                </div>
+            </div>
+        }
+        @if (!offen)
+        {
+            <div class="feld">
+                <label for="bemerkung">Bemerkung (freiwillig)</label>
+                <input id="bemerkung" name="bemerkung" maxlength="1000" autocomplete="off" />
+            </div>
+        }
+        <button type="submit" class="knopf gefahr">@knopf</button>
+    </form>
+</section>
