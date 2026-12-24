@@ -1,6 +1,7 @@
 # Rollen und Regeln
 
 Jede Person hat genau eine Rolle. Höhere Rollen können alles, was die niedrigeren können.
+Anmelden geht mit der Personalnummer oder der hinterlegten E-Mail-Adresse. Jede Adresse darf es deshalb nur einmal geben.
 
 | Rolle | Darf zusätzlich |
 |---|---|

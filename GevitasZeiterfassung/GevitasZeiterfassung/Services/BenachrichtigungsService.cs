@@ -46,7 +46,7 @@ public class BenachrichtigungsService(ApplicationDbContext db, EmailQueue queue,
         Schritte =
         [
             "Dein Startpasswort bekommst du persönlich von der Personalabteilung.",
-            $"Melde dich damit und mit deiner Personalnummer {person.Personalnummer} an.",
+            $"Melde dich damit an. Als Benutzername gilt deine Personalnummer {person.Personalnummer} oder diese E-Mail-Adresse.",
             "Leg ein eigenes Passwort fest. Fertig!"
         ]
     }, "/", "Jetzt anmelden");

@@ -175,6 +175,11 @@ public class MitarbeiterService(ApplicationDbContext db, Uhr uhr, UserService us
             return "Diese Personalnummer ist schon vergeben.";
         }
 
+        if (e.Aktiv && await users.EmailVergebenAsync(e.Email, e.Id))
+        {
+            return "Diese E-Mail-Adresse gehört schon jemand anderem. Sie muss eindeutig sein, weil man sich damit anmelden kann.";
+        }
+
         if (e.Eintrittsdatum.Year < 1950 || e.Eintrittsdatum > uhr.Heute.AddYears(2) || e.ErfassungAb.Year < 2000 || e.ErfassungAb > uhr.Heute.AddYears(2))
         {
             return "Bitte prüfe das Eintrittsdatum und den Beginn der Zeiterfassung.";

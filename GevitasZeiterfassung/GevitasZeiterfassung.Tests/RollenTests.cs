@@ -72,6 +72,7 @@ public class RollenTests : AppTests
         var startpasswort = Regex.Match(liste, "Startpasswort: (\\w{12})").Groups[1].Value;
         Assert.NotEmpty(startpasswort);
         Assert.Contains("schon vergeben", (await hr.PostAsync(Bearbeiten, Bearbeiten, Eingabe("77"))).Html);
+        Assert.Contains("E-Mail-Adresse gehört schon jemand anderem", (await hr.PostAsync(Bearbeiten, Bearbeiten, Eingabe("78"))).Html);
 
         var nina = await App.LoginAsync("77", startpasswort);
         Assert.Equal("/Einstellungen", (await nina.GetAsync("/")).Pfad);

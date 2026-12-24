@@ -8,16 +8,16 @@ public class LoginSperre(IMemoryCache cache)
     private const int MaxFehlversuche = 10;
     private static readonly TimeSpan Dauer = TimeSpan.FromMinutes(5);
 
-    public bool IstGesperrt(string personalnummer) =>
-        cache.TryGetValue(Key(personalnummer), out int fehlversuche) && fehlversuche >= MaxFehlversuche;
+    public bool IstGesperrt(string konto) =>
+        cache.TryGetValue(Key(konto), out int fehlversuche) && fehlversuche >= MaxFehlversuche;
 
-    public void Fehlversuch(string personalnummer)
+    public void Fehlversuch(string konto)
     {
-        cache.TryGetValue(Key(personalnummer), out int fehlversuche);
-        cache.Set(Key(personalnummer), fehlversuche + 1, Dauer);
+        cache.TryGetValue(Key(konto), out int fehlversuche);
+        cache.Set(Key(konto), fehlversuche + 1, Dauer);
     }
 
-    public void Zuruecksetzen(string personalnummer) => cache.Remove(Key(personalnummer));
+    public void Zuruecksetzen(string konto) => cache.Remove(Key(konto));
 
-    private static string Key(string personalnummer) => $"login:{personalnummer.ToLowerInvariant()}";
+    private static string Key(string konto) => $"login:{konto.ToLowerInvariant()}";
 }

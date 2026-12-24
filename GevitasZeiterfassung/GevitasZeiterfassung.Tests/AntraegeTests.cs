@@ -1,5 +1,6 @@
 using GevitasZeiterfassung.Models;
 using GevitasZeiterfassung.Services;
+using GevitasZeiterfassung.Services.Email;
 using Microsoft.EntityFrameworkCore;
 
 namespace GevitasZeiterfassung.Tests;
@@ -48,6 +49,8 @@ public class AntraegeTests : AppTests, IAsyncLifetime
         Assert.Contains("(5 Arbeitstage)", anfrage.Text);
         Assert.Equal(("ma@example.com", "Genehmigt: Urlaub, 03.08.2026 – 07.08.2026"), (antwort.An, antwort.Betreff));
         Assert.Contains("schöne Zeit", antwort.Text);
+        Assert.Contains($"cid:{Mailvorlage.IconId}", antwort.Html);
+        Assert.NotEmpty(Mailvorlage.Icon);
         Assert.Contains("&lt;b&gt;Urlaub&lt;/b&gt;", antwort.Html);
         Assert.DoesNotContain("<b>Urlaub</b>", antwort.Html);
     }

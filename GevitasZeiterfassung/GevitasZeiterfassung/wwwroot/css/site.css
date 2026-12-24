@@ -464,13 +464,12 @@ tbody tr:hover { background: var(--flaeche-2); }
 /* ---------- Anmeldung und Fehlerseite ---------- */
 .ohne-menue main { max-width: none; min-height: 100dvh; padding: 0; }
 .anmeldung {
-    position: relative; isolation: isolate; overflow: hidden; min-height: 100dvh; padding: 2rem clamp(1.25rem, 6vw, 6rem);
-    display: grid; grid-template-columns: 1.2fr minmax(0, 26rem); align-items: center; gap: 3rem;
+    position: relative; isolation: isolate; overflow: hidden; min-height: 100dvh; padding: 1.25rem clamp(1.25rem, 6vw, 6rem);
+    display: grid; grid-template: 1fr auto 1fr / minmax(0, 26rem); justify-content: center; gap: 1.75rem;
     background: radial-gradient(circle at 12% 88%, #5ff0ae57, transparent 34%), radial-gradient(circle at 60% 8%, #56c8ff4d, transparent 34%), linear-gradient(140deg, var(--verlauf-1), var(--verlauf-2));
 }
 .anmeldung > .rauten { left: -12rem; top: -8rem; width: 62rem; opacity: .09; }
-.spruch { color: #fff; font: 700 clamp(2.6rem, 6vw, 5.2rem)/1.08 var(--titel); letter-spacing: -.055em; }
-.spruch span { display: block; }
+.spruch { display: flex; gap: .35em; align-self: end; justify-self: center; color: #fff; font: 700 2.4rem/1.08 var(--titel); letter-spacing: -.055em; }
 .spruch span:last-child { color: #5ff0ae; }
 .anmeldekarte { display: grid; gap: 1.4rem; padding: 2.25rem; border-radius: 32px; background: var(--flaeche); box-shadow: 0 40px 80px -20px #00102080; }
 .anmeldekarte .logo { margin-left: -.6rem; }
@@ -560,8 +559,8 @@ tbody tr:hover { background: var(--flaeche-2); }
     #gruppe th { grid-column: 1 / -1; }
     #gruppe td:nth-child(2) { padding-left: 1.85rem; }
 
-    .anmeldung { grid-template-columns: minmax(0, 1fr); align-content: center; gap: 2rem; }
-    .spruch { font-size: 2.3rem; }
+    .anmeldung { grid-template: none / minmax(0, 1fr); justify-content: normal; align-content: center; gap: 2rem; }
+    .spruch { flex-direction: column; gap: 0; justify-self: start; font-size: 2.3rem; }
     .anmeldekarte { padding: 1.6rem; }
 }
 

@@ -19,21 +19,37 @@ public class UserService(ApplicationDbContext db)
     private static readonly PasswordHasher<Mitarbeiter> Hasher = new();
     private static readonly string DummyHash = Hasher.HashPassword(null!, "dummy");
 
-    public async Task<Mitarbeiter?> AuthenticateAsync(string personalnummer, string password)
+    /// <param name="kennung">Personalnummer oder E-Mail-Adresse.</param>
+    public async Task<Mitarbeiter?> FindenAsync(string kennung)
     {
-        var user = await db.Mitarbeiter.FirstOrDefaultAsync(m => m.Personalnummer == personalnummer && m.Aktiv);
-        if (user is null)
+        var user = await db.Mitarbeiter.FirstOrDefaultAsync(m => m.Personalnummer == kennung && m.Aktiv);
+        if (user is not null || !kennung.Contains('@'))
         {
-            // Gleich viel Rechenzeit wie bei vorhandenen Nutzern, damit sich Personalnummern nicht erraten lassen.
-            Hasher.VerifyHashedPassword(null!, DummyHash, password);
-            return null;
+            return user;
         }
 
-        return CheckPassword(user, password) ? user : null;
+        // Ältere Daten können dieselbe Adresse mehrfach enthalten. Dann hilft nur die Personalnummer.
+        var treffer = await MitEmail(kennung).Take(2).ToListAsync();
+        return treffer.Count == 1 ? treffer[0] : null;
     }
 
-    public bool CheckPassword(Mitarbeiter user, string password) =>
-        Hasher.VerifyHashedPassword(user, user.PasswortHash, password) != PasswordVerificationResult.Failed;
+    /// <summary>Hat schon jemand anderes diese Adresse? Sie muss eindeutig sein, weil man sich damit anmelden kann.</summary>
+    public async Task<bool> EmailVergebenAsync(string? email, int ausserId) =>
+        email is not null && await MitEmail(email).AnyAsync(m => m.Id != ausserId);
+
+    private IQueryable<Mitarbeiter> MitEmail(string email)
+    {
+        var klein = email.ToLowerInvariant();
+        return db.Mitarbeiter.Where(m => m.Aktiv && m.Email != null && m.Email.ToLower() == klein);
+    }
+
+    /// <param name="user">Null, wenn es die Person nicht gibt.</param>
+    public bool CheckPassword(Mitarbeiter? user, string password)
+    {
+        // Gleich viel Rechenzeit wie bei vorhandenen Nutzern, damit sich Personalnummern und Adressen nicht erraten lassen.
+        var richtig = Hasher.VerifyHashedPassword(user!, user?.PasswortHash ?? DummyHash, password) != PasswordVerificationResult.Failed;
+        return user is not null && richtig;
+    }
 
     public void SetPassword(Mitarbeiter user, string password) => user.PasswortHash = Hasher.HashPassword(user, password);
 

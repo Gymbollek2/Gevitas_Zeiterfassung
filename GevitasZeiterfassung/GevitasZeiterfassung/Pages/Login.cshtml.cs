@@ -9,9 +9,10 @@ namespace GevitasZeiterfassung.Pages;
 public class LoginModel(UserService users, LoginSperre sperre) : PageModel
 {
     [BindProperty]
-    [Required(ErrorMessage = "Bitte gib deine Personalnummer ein.")]
-    [MaxLength(50, ErrorMessage = "Die Personalnummer ist zu lang.")]
-    public string Personalnummer { get; set; } = "";
+    [Display(Name = "Personalnummer oder E-Mail-Adresse")]
+    [Required(ErrorMessage = "Bitte gib deine Personalnummer oder E-Mail-Adresse ein.")]
+    [MaxLength(254, ErrorMessage = "Die Personalnummer oder E-Mail-Adresse ist zu lang.")]
+    public string Kennung { get; set; } = "";
 
     [BindProperty]
     [Required(ErrorMessage = "Bitte gib dein Passwort ein.")]
@@ -29,23 +30,26 @@ public class LoginModel(UserService users, LoginSperre sperre) : PageModel
             return Page();
         }
 
-        var personalnummer = Personalnummer.Trim();
-        if (sperre.IstGesperrt(personalnummer))
+        var kennung = Kennung.Trim();
+        var user = await users.FindenAsync(kennung);
+
+        // Fehlversuche mit Personalnummer und E-Mail-Adresse zählen zusammen, sonst gäbe es doppelt so viele.
+        var konto = user?.Personalnummer ?? kennung;
+        if (sperre.IstGesperrt(konto))
         {
             ModelState.AddModelError("", "Zu viele Fehlversuche. Bitte warte 5 Minuten und versuche es dann noch einmal.");
             return Page();
         }
 
-        var user = await users.AuthenticateAsync(personalnummer, Passwort);
-        if (user is null)
+        if (!users.CheckPassword(user, Passwort))
         {
-            sperre.Fehlversuch(personalnummer);
-            ModelState.AddModelError("", "Personalnummer oder Passwort ist falsch.");
+            sperre.Fehlversuch(konto);
+            ModelState.AddModelError("", "Personalnummer, E-Mail-Adresse oder Passwort ist falsch.");
             return Page();
         }
 
-        sperre.Zuruecksetzen(personalnummer);
-        await HttpContext.SignInAsync(UserService.CreatePrincipal(user), AngemeldetBleiben
+        sperre.Zuruecksetzen(konto);
+        await HttpContext.SignInAsync(UserService.CreatePrincipal(user!), AngemeldetBleiben
             ? new AuthenticationProperties { IsPersistent = true, ExpiresUtc = DateTimeOffset.UtcNow.AddDays(30) }
             : new AuthenticationProperties());
 

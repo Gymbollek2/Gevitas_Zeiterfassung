@@ -95,10 +95,11 @@ public class TestApp : WebApplicationFactory<Program>
 
     public Browser NewBrowser() => new(CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") }));
 
-    public async Task<Browser> LoginAsync(string personalnummer, string passwort = Passwort)
+    /// <param name="kennung">Personalnummer oder E-Mail-Adresse.</param>
+    public async Task<Browser> LoginAsync(string kennung, string passwort = Passwort)
     {
         var browser = NewBrowser();
-        await browser.PostAsync("/Login", "/Login", new() { ["Personalnummer"] = personalnummer, ["Passwort"] = passwort });
+        await browser.PostAsync("/Login", "/Login", new() { ["Kennung"] = kennung, ["Passwort"] = passwort });
         return browser;
     }
 

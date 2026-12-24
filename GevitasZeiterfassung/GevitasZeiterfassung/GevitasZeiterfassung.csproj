@@ -10,6 +10,7 @@
     </PropertyGroup>
 
     <ItemGroup>
+      <EmbeddedResource Include="Services\Email\mail-icon.png" LogicalName="mail-icon.png" />
       <PackageReference Include="Azure.Communication.Email" Version="1.1.0" />
       <PackageReference Include="Azure.Identity" Version="1.21.0" />
       <PackageReference Include="MailKit" Version="5.2.0" />

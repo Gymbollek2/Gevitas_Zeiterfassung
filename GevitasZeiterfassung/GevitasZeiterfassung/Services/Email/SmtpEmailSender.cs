@@ -15,11 +15,9 @@ public class SmtpEmailSender(IOptions<EmailOptions> options) : IEmailSender
     public async Task SendAsync(EmailNachricht nachricht, CancellationToken cancellationToken)
     {
         var smtp = _options.Smtp;
-        var message = new MimeMessage
-        {
-            Subject = nachricht.Betreff,
-            Body = new BodyBuilder { TextBody = nachricht.Text, HtmlBody = nachricht.Html }.ToMessageBody()
-        };
+        var inhalt = new BodyBuilder { TextBody = nachricht.Text, HtmlBody = nachricht.Html };
+        inhalt.LinkedResources.Add("gevitas.png", Mailvorlage.Icon, new ContentType("image", "png")).ContentId = Mailvorlage.IconId;
+        var message = new MimeMessage { Subject = nachricht.Betreff, Body = inhalt.ToMessageBody() };
         message.From.Add(new MailboxAddress(_options.AbsenderName, smtp.Absender));
         message.To.Add(MailboxAddress.Parse(nachricht.An));
 

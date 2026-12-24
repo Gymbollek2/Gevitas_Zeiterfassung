@@ -4,11 +4,16 @@ using System.Text;
 namespace GevitasZeiterfassung.Services.Email;
 
 /// <summary>
-/// Gestaltet Mails wie die Anwendung. Mailprogramme verstehen nur einen Bruchteil von CSS, deshalb Tabellen,
-/// Formate direkt am Element und die Rauten aus dem Logo als Schriftzeichen statt als Bild.
+/// Gestaltet Mails wie die Anwendung. Mailprogramme verstehen nur einen Bruchteil von CSS, deshalb Tabellen
+/// und Formate direkt am Element.
 /// </summary>
 public static class Mailvorlage
 {
+    /// <summary>Unter dieser Kennung hängt das Icon an der Mail. Bilder aus dem Netz blockieren viele Mailprogramme.</summary>
+    public const string IconId = "gevitas-icon";
+
+    public static readonly byte[] Icon = IconLaden();
+
     private const string Schrift = "font-family:Onest,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;";
     private const string Titelschrift = "font-family:Unbounded,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;";
     private const string Tabelle = "<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\"";
@@ -78,11 +83,11 @@ public static class Mailvorlage
                     <td bgcolor="#0168b3" style="padding:28px 32px 30px;border-radius:28px 28px 0 0;background:#0168b3;background:linear-gradient(135deg,#0168b3,#013c6c);">
                       {Tabelle} width="100%">
                         <tr>
-                          <td style="{Titelschrift}font-size:15px;line-height:20px;font-weight:700;color:#ffffff;">Gevitas <span style="font-weight:400;color:#cfe5f7;">Zeiterfassung</span></td>
-                          <td align="right" aria-hidden="true" style="font-size:20px;line-height:20px;letter-spacing:-2px;white-space:nowrap;color:#5ff0ae;">&#9670;<span style="color:#86c8f5;">&#9670;</span><span style="color:#ffffff;">&#9670;</span></td>
+                          <td width="62"><img src="cid:{IconId}" width="48" height="48" alt="" style="display:block;border:0;"></td>
+                          <td style="{Titelschrift}font-size:16px;line-height:21px;font-weight:700;color:#ffffff;">Gevitas <span style="font-weight:400;color:#cfe5f7;">Zeiterfassung</span></td>
                         </tr>
                       </table>
-                      <p style="{Schrift}margin:34px 0 8px;font-size:14px;line-height:24px;font-weight:600;color:#cfe5f7;">{H(m.Rubrik)}{Status(m)}</p>
+                      <p style="{Schrift}margin:28px 0 8px;font-size:14px;line-height:24px;font-weight:600;color:#cfe5f7;">{H(m.Rubrik)}{Status(m)}</p>
                       <h1 style="{Titelschrift}margin:0;font-size:25px;line-height:33px;font-weight:700;letter-spacing:-0.5px;color:#ffffff;">{H(m.Titel)}</h1>
                     </td>
                   </tr>
@@ -188,6 +193,14 @@ public static class Mailvorlage
     private static string Knopf(Mailinhalt m) => m.Knopf is not { } knopf ? "" : $"""
         {Tabelle} style="margin:28px 0 0;"><tr><td bgcolor="#0168b3" style="border-radius:16px;"><a href="{H(knopf.Url)}" style="{Schrift}display:inline-block;padding:15px 28px;font-size:16px;line-height:20px;font-weight:700;color:#ffffff;text-decoration:none;">{H(knopf.Text)}</a></td></tr></table>
         """;
+
+    private static byte[] IconLaden()
+    {
+        using var datei = typeof(Mailvorlage).Assembly.GetManifestResourceStream("mail-icon.png")!;
+        using var speicher = new MemoryStream();
+        datei.CopyTo(speicher);
+        return speicher.ToArray();
+    }
 
     private static string H(string text) => WebUtility.HtmlEncode(text);
 }

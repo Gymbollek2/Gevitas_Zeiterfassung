@@ -20,6 +20,7 @@ public class AzureEmailSender(IOptions<EmailOptions> options) : IEmailSender
             _options.Absender,
             nachricht.An,
             new EmailContent(nachricht.Betreff) { PlainText = nachricht.Text, Html = nachricht.Html });
+        message.Attachments.Add(new EmailAttachment("gevitas.png", "image/png", BinaryData.FromBytes(Mailvorlage.Icon)) { ContentId = Mailvorlage.IconId });
 
         // Erst wenn Azure den Versand abgeschlossen hat, gilt die Mail als verschickt; Fehler kommen als Exception.
         var operation = await _client.SendAsync(WaitUntil.Completed, message, cancellationToken);

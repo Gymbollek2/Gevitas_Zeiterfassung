@@ -58,9 +58,15 @@ public class EinstellungenModel(ApplicationDbContext db, UserService users, Bena
     public async Task<IActionResult> OnPostBenachrichtigungenAsync(string? email, bool erinnerung)
     {
         email = email.Bereinigt();
-        if (email is not null && !new EmailAddressAttribute().IsValid(email))
+        if (email is not null && (email.Length > 254 || !new EmailAddressAttribute().IsValid(email)))
         {
             this.Fehler("Die E-Mail-Adresse ist ungültig.");
+            return RedirectToPage();
+        }
+
+        if (await users.EmailVergebenAsync(email, User.GetUserId()))
+        {
+            this.Fehler("Diese E-Mail-Adresse verwendet schon jemand anderes.");
             return RedirectToPage();
         }
 

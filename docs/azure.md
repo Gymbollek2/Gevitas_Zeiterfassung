@@ -90,3 +90,11 @@ Der Absender steht in `Email:Smtp:Absender`. Voreingestellt sind Port 587 und ST
 Das Passwort gehört nicht in `appsettings.json`, weil die Datei im Git-Repository liegt.
 
 Ob der Versand klappt, zeigt die Seite **E-Mail** in der Anwendung (nur für Admins).
+
+## Icon des Absenders
+
+Oben in jeder Mail steht das Icon der Zeiterfassung, es hängt an der Mail und wird nicht aus dem Netz geladen.
+
+Das Bild neben dem Absender im Posteingang legt dagegen das Mailprogramm fest. Bei einem eigenen Postfach (Microsoft 365,
+Google Workspace) lädst du dafür `docs/absender-icon.png` als Profilbild des Postfachs hoch. Die kostenlose Adresse von
+Azure hat kein Profil. Dort geht es nur mit eigener Domain und BIMI, was meist ein kostenpflichtiges Zertifikat braucht.
