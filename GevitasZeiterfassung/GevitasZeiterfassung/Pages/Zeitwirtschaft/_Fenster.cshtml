@@ -1,0 +1,86 @@
+@* Das Fenster an einer Tabellenzeile: erst das Menü des Tages, dann das gewählte Formular. site.js setzt Tag und Werte ein. *@
+@model ZeitkorrekturenModel
+<div id="fenster" class="fenster" popover>
+    <h2 data-titel></h2>
+    <div class="menueliste" data-teil="menue">
+        <button type="button" data-oeffnen="neu"><svg class="i"><use href="#i-plus" /></svg>Zeit hinzufügen</button>
+        <button type="button" data-oeffnen="bemerkung"><svg class="i"><use href="#i-notiz" /></svg>Bemerkung</button>
+        <button type="button" data-oeffnen="abwesenheit"><svg class="i"><use href="#i-kalender" /></svg>Abwesenheit @(Model.IstSelbst ? "beantragen" : "eintragen")</button>
+        <button type="button" data-oeffnen="loeschen"><svg class="i"><use href="#i-papierkorb" /></svg><span><span data-name></span> löschen</span></button>
+        @if (Model.IstSelbst)
+        {
+            <button type="button" data-oeffnen="freigabe"><svg class="i"><use href="#i-schloss" /></svg>Freigabe beantragen</button>
+            <button type="button" data-oeffnen="umbuchen"><svg class="i"><use href="#i-wechsel" /></svg>Stunden umbuchen</button>
+        }
+        @if (Model.UebertragMoeglich)
+        {
+            <button type="button" data-oeffnen="uebertrag"><svg class="i"><use href="#i-koffer" /></svg>Resturlaub übertragen</button>
+        }
+        <button type="button" data-oeffnen="details"><svg class="i"><use href="#i-verlauf" /></svg>Berechnung und Verlauf</button>
+    </div>
+    <form class="stapel" data-teil="abwesenheit" data-handler="Abwesenheit">
+        <partial name="_Artenwahl" model="@((Model.Arten, (string?)null))" />
+        <div class="felder zwei">
+            <div class="feld"><label for="ab-von">Erster Tag</label><input id="ab-von" name="von" type="date" required data-von data-heute /></div>
+            <div class="feld"><label for="ab-bis">Letzter Tag</label><input id="ab-bis" name="bis" type="date" required data-bis data-heute /></div>
+        </div>
+        <div class="feld"><label for="ab-text">Bemerkung (freiwillig)</label><input id="ab-text" name="bemerkung" maxlength="1000" autocomplete="off" /></div>
+        <button type="submit" class="knopf">@(Model.IstSelbst ? "Antrag stellen" : "Eintragen")</button>
+    </form>
+    <form class="stapel" data-teil="loeschen" data-handler="AbwesenheitLoeschen">
+        <input type="hidden" name="id" />
+        <p class="leise" data-wenn="offen">Über den Antrag wurde noch nicht entschieden. Er wird als Ganzes zurückgezogen.</p>
+        <p class="leise" data-wenn="genehmigt">@(Model.IstSelbst
+            ? "Die Abwesenheit ist schon genehmigt. Bis auch die Löschung genehmigt ist, gilt sie weiter."
+            : $"Die Löschung gilt sofort, {Model.Person.Vorname} bekommt eine Nachricht.")</p>
+        <div class="felder zwei" data-wenn="genehmigt">
+            <div class="feld"><label for="lo-von">Löschen ab</label><input id="lo-von" name="von" type="date" required data-von /></div>
+            <div class="feld"><label for="lo-bis">Löschen bis</label><input id="lo-bis" name="bis" type="date" required data-bis /></div>
+        </div>
+        <div class="feld" data-wenn="genehmigt"><label for="lo-text">Bemerkung (freiwillig)</label><input id="lo-text" name="bemerkung" maxlength="1000" autocomplete="off" /></div>
+        <button type="submit" class="knopf gefahr"><span data-wenn="offen">Zurückziehen</span><span data-wenn="genehmigt">@(Model.IstSelbst ? "Löschung beantragen" : "Löschen")</span></button>
+    </form>
+    @if (Model.IstSelbst)
+    {
+        <form class="stapel" data-teil="freigabe" data-handler="Freigabe">
+            <p class="leise">Die Zeit zählt sofort. Lehnt deine Führungskraft ab, wird sie wieder abgezogen.</p>
+            @foreach (var (art, _, name) in ZeitkorrekturenModel.Freigabearten)
+            {
+                <label class="haken"><input type="checkbox" name="arten" value="@art" />Arbeit @(char.ToLower(name[0]) + name[1..])</label>
+            }
+            <div class="feld"><label for="fr-text">Grund (freiwillig)</label><input id="fr-text" name="bemerkung" maxlength="1000" autocomplete="off" /></div>
+            <button type="submit" class="knopf">Antrag stellen</button>
+        </form>
+        <form class="stapel" data-teil="umbuchen" data-handler="Umbuchen">
+            <p class="leise">Verschiebt Guthaben auf dein Gleitzeitkonto. Rückgängig machen kann das nur die Personalabteilung.</p>
+            <div class="felder zwei">
+                <div class="feld">
+                    <label for="um-quelle">Vom Konto</label>
+                    <select id="um-quelle" name="quelle">
+                        <option value="@Konto.Sonderarbeitszeit" data-konto="sonder">Sonderarbeitszeit</option>
+                        <option value="@Konto.Wegezeit" data-konto="wege">Wegezeit</option>
+                    </select>
+                </div>
+                <div class="feld"><label for="um-stunden">Stunden</label><input id="um-stunden" name="stunden" placeholder="2:30" pattern="\d{1,4}(:[0-5]\d)?" title="Zum Beispiel 2:30" required autocomplete="off" /></div>
+            </div>
+            <div class="feld"><label for="um-text">Bemerkung (freiwillig)</label><input id="um-text" name="bemerkung" maxlength="1000" autocomplete="off" /></div>
+            <button type="submit" class="knopf">Umbuchen</button>
+        </form>
+    }
+    @if (Model.UebertragMoeglich)
+    {
+        <form class="stapel" data-teil="uebertrag" data-handler="Uebertrag">
+            <p class="leise">Resturlaub aus dem Vorjahr verfällt nach dem @Zeitformat.Datum(UrlaubOptions.Datum(Model.Heute.Year, Model.Urlaub.Verfall)). Auf Antrag bleibt er dir bis @Zeitformat.Datum(UrlaubOptions.Datum(Model.Heute.Year, Model.Urlaub.VerlaengerterVerfall)). Darüber entscheiden deine Führungskraft und danach die Bereichsleitung.</p>
+            <div class="feld"><label for="ue-text">Grund (freiwillig)</label><input id="ue-text" name="bemerkung" maxlength="1000" autocomplete="off" /></div>
+            <button type="submit" class="knopf">Antrag stellen</button>
+        </form>
+    }
+    <div class="stapel" data-teil="details"></div>
+</div>
+<template id="neue-buchung">
+    <li class="neu">
+        <input type="time" name="beginn" aria-label="Beginn" /> – <input type="time" name="ende" aria-label="Ende" />
+        <partial name="_Werkzeug" />
+    </li>
+</template>
+<template id="werkzeug"><partial name="_Werkzeug" /></template>

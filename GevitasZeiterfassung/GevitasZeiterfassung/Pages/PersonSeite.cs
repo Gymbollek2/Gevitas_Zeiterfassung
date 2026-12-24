@@ -42,4 +42,5 @@ public abstract class PersonSeite(MitarbeiterService mitarbeiter) : PageModel
 }
 
 /// <summary>Daten für die Monatsauswahl (_Monatswahl.cshtml).</summary>
-public record MonatswahlModel(DateOnly Monat, int? Ma = null);
+/// <param name="Heute">Tag, zu dem „Heute“ springt. Ohne Angabe öffnet der Knopf nur den laufenden Monat.</param>
+public record MonatswahlModel(DateOnly Monat, int? Ma = null, string? Heute = null);

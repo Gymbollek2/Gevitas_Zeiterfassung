@@ -1,0 +1,26 @@
+@* Auswahl der Abwesenheitsart. site.js zeigt zur gewählten Art die passende Erklärung. *@
+@model (IReadOnlyList<Abwesenheitsart> Arten, string? Gewaehlt)
+@{
+    string? Hinweis(Abwesenheitsart art) =>
+        art.MaxKalendertage is { } tage ? $"Höchstens {tage} Kalendertage am Stück. Danach brauchst du eine Krankschreibung."
+        : art.UmbuchenNach is not null ? "Damit dein Konto nicht ins Minus läuft, bis die Bestätigung der Krankenkasse da ist."
+        : art.NachweisErforderlich ? "Bitte reiche die Urkunde bei der Personalabteilung ein."
+        : art.Wirkung switch
+        {
+            AbwesenheitsWirkung.Gleitzeitabbau => "Die Sollzeit wird von deinem Gleitzeitkonto abgezogen.",
+            AbwesenheitsWirkung.AbbauSonderarbeitszeit => "Die Sollzeit wird von deinem Sonderarbeitszeitkonto abgezogen.",
+            AbwesenheitsWirkung.AbbauWegezeit => "Die Sollzeit wird von deinem Wegezeitkonto abgezogen.",
+            _ => null
+        };
+}
+<div class="feld">
+    <label for="art">Art der Abwesenheit</label>
+    <select id="art" name="art" required data-hinweise>
+        <option value="">Bitte wählen</option>
+        @foreach (var art in Model.Arten)
+        {
+            <option value="@art.Code" selected="@(art.Code == Model.Gewaehlt)" data-hinweis="@Hinweis(art)">@art.Name</option>
+        }
+    </select>
+    <small data-hinweis-text hidden></small>
+</div>

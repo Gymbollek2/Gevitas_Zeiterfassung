@@ -60,14 +60,13 @@ public class ZeitkorrekturTests : AppTests
         var url = $"/Zeitkorrekturen?handler=Speichern&tag=2026-07-14&ma={id}";
         Dictionary<string, string> Felder() => new()
         {
-            ["zeilen[0].Beginn"] = "08:00", ["zeilen[0].Ende"] = "15:00", ["zeilen[0].Art"] = "Arbeit", ["bemerkung"] = "Laut Anruf"
+            ["zeilen[0].Beginn"] = "08:00", ["zeilen[0].Ende"] = "15:00", ["zeilen[0].Art"] = "Arbeit", ["grund"] = "Laut Anruf"
         };
 
         Assert.Equal(HttpStatusCode.Forbidden, (await (await App.LoginAsync("chef")).PostAsync("/", url, Felder())).Status);
         Assert.Equal(0, await App.WithDbAsync(db => db.Zeitbuchungen.CountAsync()));
 
-        var seite = await (await App.LoginAsync("hr")).PostAsync($"/Zeitkorrekturen?ma={id}", url, Felder());
-        Assert.Contains("Die Zeiten vom 14.07.2026 sind gespeichert", seite.Html);
+        Assert.Contains("\"erfolg\":true", (await (await App.LoginAsync("hr")).PostAsync($"/Zeitkorrekturen?ma={id}", url, Felder())).Html);
         Assert.Equal(id, (await App.WithDbAsync(db => db.Zeitbuchungen.SingleAsync())).MitarbeiterId);
 
         await WaitForMailsAsync(1);
@@ -78,37 +77,87 @@ public class ZeitkorrekturTests : AppTests
     }
 
     [Fact]
-    public async Task Einzelne_Uhrzeit_laesst_sich_direkt_in_der_Monatsliste_aendern()
+    public async Task Alles_was_an_einem_Tag_geht_laeuft_ueber_die_Tabelle()
     {
-        var id = await App.AddUserAsync("m1");
+        var chef = await App.AddUserAsync("chef", Rolle.Fuehrungskraft);
+        var id = await App.AddUserAsync("m1", vorgesetzter: chef);
         var anderer = await App.AddUserAsync("m2");
         await AddZeitAsync(id, new DateOnly(2026, 7, 1), "08:00", "12:00");
         await AddZeitAsync(id, new DateOnly(2026, 7, 14), "08:00", "12:00");
-        await AddZeitAsync(id, new DateOnly(2026, 7, 14), "13:00", "16:00");
-        await AddZeitAsync(anderer, new DateOnly(2026, 7, 14), "08:00", "12:00");
-        var buchungen = await App.WithDbAsync(db => db.Zeitbuchungen.AsNoTracking().OrderBy(b => b.Id).Select(b => b.Id).ToListAsync());
+        await AddZeitAsync(id, new DateOnly(2026, 7, 14), "13:00", "20:30");
+        var ids = await App.WithDbAsync(db => db.Zeitbuchungen.OrderBy(b => b.Id).Select(b => b.Id).ToListAsync());
         var browser = await App.LoginAsync("m1");
-        async Task<string> Aendern(int buchung, bool ende, string zeit, string mehr = "") =>
-            (await browser.PostAsync("/Zeitkorrekturen", $"/Zeitkorrekturen?handler=Zeit{mehr}", new() { ["id"] = $"{buchung}", ["ende"] = $"{ende}", ["zeit"] = zeit })).Html;
+        async Task<string> Senden(string handler, string tag, Dictionary<string, string> felder)
+        {
+            felder["tag"] = tag;
+            return Regex.Unescape((await browser.PostAsync("/Zeitkorrekturen", $"/Zeitkorrekturen?handler={handler}", felder)).Html);
+        }
 
-        // Anklickbar ist nur, was die Person noch ändern darf.
-        var seite = (await browser.GetAsync("/Zeitkorrekturen")).Html;
-        Assert.Contains($"data-zeit=\"{buchungen[1]}\" data-feld=\"Ende\"", seite);
-        Assert.DoesNotContain($"data-zeit=\"{buchungen[0]}\"", seite);
+        // Änderbar ist nur, was die Person noch ändern darf.
+        var tabelle = (await browser.GetAsync("/Zeitkorrekturen?tag=2026-07-14")).Html;
+        Assert.Matches($"<li data-id=\"{ids[1]}\"[^>]*>.*?<button type=\"button\" class=\"zeit\"", tabelle.ReplaceLineEndings(" "));
+        Assert.DoesNotMatch($"<li data-id=\"{ids[0]}\"[^>]*>(?:(?!</li>).)*<button", tabelle.ReplaceLineEndings(" "));
+        Assert.Contains("Freigabe beantragen", tabelle);
 
-        Assert.Contains("\"erfolg\":true", await Aendern(buchungen[2], true, "17:15"));
-        Assert.Contains("\"erfolg\":true", await Aendern(buchungen[1], false, "07:30"));
-        Assert.Contains("überschneiden sich", Regex.Unescape(await Aendern(buchungen[1], true, "13:30")));
-        Assert.Contains("höchstens 9 Tage", Regex.Unescape(await Aendern(buchungen[0], true, "13:00")));
-        Assert.Contains("Bitte trage ein Ende ein", await Aendern(buchungen[1], true, ""));
-        Assert.Contains("prüfe die Uhrzeit", Regex.Unescape(await Aendern(buchungen[1], true, "25:99")));
-        Assert.Contains("gibt es nicht mehr", await Aendern(buchungen[3], true, "13:00"));
-        Assert.DoesNotContain("erfolg", await Aendern(buchungen[3], true, "13:00", $"&ma={anderer}"));
+        Assert.Contains("überschneiden sich", await Senden("Speichern", "2026-07-14", new() { ["zeilen[0].Id"] = $"{ids[1]}", ["zeilen[0].Beginn"] = "08:00", ["zeilen[0].Ende"] = "13:30" }));
+        Assert.Contains("höchstens 9 Tage", await Senden("Speichern", "2026-07-01", new() { ["zeilen[0].Id"] = $"{ids[0]}", ["zeilen[0].Beginn"] = "08:00", ["zeilen[0].Ende"] = "13:00" }));
+        Assert.Contains("prüfe deine Eingaben", await Senden("Speichern", "2026-07-14", new() { ["zeilen[0].Beginn"] = "25:99" }));
+        Assert.Contains("sind gespeichert", await Senden("Speichern", "2026-07-14", new()
+        {
+            ["zeilen[0].Id"] = $"{ids[1]}", ["zeilen[0].Beginn"] = "07:30", ["zeilen[0].Ende"] = "12:00",
+            ["zeilen[1].Id"] = $"{ids[2]}", ["zeilen[1].Beginn"] = "13:00", ["zeilen[1].Ende"] = "20:30", ["zeilen[1].Art"] = "Wegezeit"
+        }));
 
-        Assert.Equal(["08:00–12:00", "07:30–12:00", "13:00–17:15", "08:00–12:00"], await App.WithDbAsync(async db =>
-            (await db.Zeitbuchungen.OrderBy(b => b.Id).ToListAsync()).Select(b => $"{b.Beginn:HH:mm}–{b.Ende:HH:mm}")));
-        Assert.Equal(["Geändert: 13:00 – 16:00 → 13:00 – 17:15", "Geändert: 08:00 – 12:00 → 07:30 – 12:00"],
-            (await App.MitAsync((BuchungsService s) => s.VerlaufAsync(id, new DateOnly(2026, 7, 14)))).Select(v => v.Details));
+        Assert.Contains("ist gespeichert", await Senden("Bemerkung", "2026-07-14", new() { ["text"] = "Messe" }));
+        Assert.Contains("Antrag ist gestellt", await Senden("Freigabe", "2026-07-14", new() { ["arten"] = "ArbeitNachRahmen" }));
+        Assert.Contains("umgebucht", await Senden("Umbuchen", "2026-07-14", new() { ["quelle"] = "Wegezeit", ["stunden"] = "1:00" }));
+        Assert.Contains("ging an Mia chef", await Senden("Abwesenheit", "2026-07-20", new() { ["von"] = "2026-07-20", ["bis"] = "2026-07-21", ["art"] = "U" }));
+        Assert.Contains("nur vom 01.01.2026", await Senden("Uebertrag", "2026-07-15", new()));
+
+        tabelle = (await browser.GetAsync("/Zeitkorrekturen?tag=2026-07-14")).Html;
+        Assert.Contains("Nach Rahmen: Beantragt", tabelle);
+        Assert.Contains("Urlaub (beantragt)", tabelle);
+        Assert.Contains("data-text=\"Messe\"", tabelle);
+        Assert.Contains("Umbuchung", string.Join(' ', await App.WithDbAsync(db => db.Kontobuchungen.Select(k => k.Text).ToListAsync())));
+        var details = (await browser.GetAsync("/Zeitkorrekturen?handler=Details&tag=2026-07-14")).Html;
+        Assert.Contains("Geändert: 08:00 – 12:00 → 07:30 – 12:00", details);
+        Assert.Contains("Kontostand am Ende des Tages", details);
+
+        var abwesenheit = await App.WithDbAsync(db => db.Abwesenheiten.Select(a => a.Id).SingleAsync());
+        Assert.Contains("zurückgezogen", await Senden("AbwesenheitLoeschen", "2026-07-20", new() { ["id"] = $"{abwesenheit}", ["von"] = "2026-07-20", ["bis"] = "2026-07-21" }));
+
+        // Fremde Tage: für Mitarbeiter gesperrt, und die Personalabteilung stellt keine Anträge im Namen anderer.
+        Assert.Equal(HttpStatusCode.Forbidden, (await browser.PostAsync("/", $"/Zeitkorrekturen?handler=Bemerkung&tag=2026-07-14&ma={anderer}", new() { ["text"] = "x" })).Status);
+        Assert.Equal(HttpStatusCode.Forbidden, (await browser.GetAsync($"/Zeitkorrekturen?handler=Details&tag=2026-07-14&ma={anderer}")).Status);
+        await App.AddUserAsync("hr", Rolle.Personal);
+        var hr = await App.LoginAsync("hr");
+        Assert.Equal(HttpStatusCode.Forbidden, (await hr.PostAsync("/", $"/Zeitkorrekturen?handler=Umbuchen&tag=2026-07-14&ma={id}", new() { ["quelle"] = "Wegezeit", ["stunden"] = "1:00" })).Status);
+        Assert.DoesNotContain("Freigabe beantragen", (await hr.GetAsync($"/Zeitkorrekturen?tag=2026-07-14&ma={id}")).Html);
+    }
+
+    [Fact]
+    public async Task Von_Hand_eingetragene_Zeiten_sind_gekennzeichnet_gestempelte_nicht()
+    {
+        var id = await App.AddUserAsync("m1");
+        await StempelnAsync(id, TerminalAktion.Kommen);
+        App.Uhr.Utc += TimeSpan.FromHours(4);
+        await StempelnAsync(id, TerminalAktion.Gehen);
+        async Task<(bool, bool)> VonHand() => await App.WithDbAsync(async db =>
+        {
+            var b = await db.Zeitbuchungen.OrderBy(b => b.Id).FirstAsync();
+            return (b.BeginnVonHand, b.EndeVonHand);
+        });
+        Assert.Equal((false, false), await VonHand());
+
+        var buchung = await App.WithDbAsync(db => db.Zeitbuchungen.SingleAsync());
+        Erfolg(await SpeichernAsync(id, Heute, false, Zeile("08:00", "11:45", buchung.Id)));
+        Assert.Equal((false, true), await VonHand());
+        Erfolg(await SpeichernAsync(id, Heute, false, Zeile("07:45", "11:45", buchung.Id)));
+        Assert.Equal((true, true), await VonHand());
+
+        Erfolg(await SpeichernAsync(id, Heute.AddDays(-1), false, Zeile("08:00", "12:00")));
+        Assert.Equal(2, await App.WithDbAsync(db => db.Zeitbuchungen.CountAsync(b => b.BeginnVonHand && b.EndeVonHand)));
+        Assert.Contains("class=\"zeit hand\"", (await (await App.LoginAsync("m1")).GetAsync("/Zeitkorrekturen")).Html);
     }
 
     [Fact]

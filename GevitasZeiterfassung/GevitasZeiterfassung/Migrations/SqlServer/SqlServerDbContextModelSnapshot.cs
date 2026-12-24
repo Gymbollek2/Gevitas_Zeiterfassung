@@ -492,11 +492,17 @@ namespace GevitasZeiterfassung.Migrations.SqlServer
                     b.Property<TimeOnly>("Beginn")
                         .HasColumnType("time");
 
+                    b.Property<bool>("BeginnVonHand")
+                        .HasColumnType("bit");
+
                     b.Property<DateOnly>("Datum")
                         .HasColumnType("date");
 
                     b.Property<TimeOnly?>("Ende")
                         .HasColumnType("time");
+
+                    b.Property<bool>("EndeVonHand")
+                        .HasColumnType("bit");
 
                     b.Property<bool>("ErinnerungGesendet")
                         .HasColumnType("bit");

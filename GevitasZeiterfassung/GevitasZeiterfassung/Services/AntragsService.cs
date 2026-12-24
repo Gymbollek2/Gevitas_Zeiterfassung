@@ -198,10 +198,10 @@ public class AntragsService(
         return Ergebnis.Ok("Dein Antrag ist gestellt. Die Zeit zählt ab sofort, bei einer Ablehnung wird sie wieder abgezogen.");
     }
 
-    /// <summary>Alle Freigabeanträge eines Tages, der neueste zuerst.</summary>
-    public Task<List<Antrag>> FreigabenAsync(int mitarbeiterId, DateOnly datum) =>
+    /// <summary>Alle Freigabeanträge eines Zeitraums, der neueste zuerst.</summary>
+    public Task<List<Antrag>> FreigabenAsync(int mitarbeiterId, DateOnly von, DateOnly bis) =>
         db.Antraege.AsNoTracking()
-            .Where(a => a.AntragstellerId == mitarbeiterId && a.Von == datum
+            .Where(a => a.AntragstellerId == mitarbeiterId && a.Von >= von && a.Von <= bis
                 && (a.Art == AntragsArt.ArbeitUeber10Stunden || a.Art == AntragsArt.ArbeitVorRahmen || a.Art == AntragsArt.ArbeitNachRahmen))
             .OrderByDescending(a => a.Id)
             .ToListAsync();

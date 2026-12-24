@@ -131,17 +131,6 @@ public class BuchungsService(ApplicationDbContext db, Uhr uhr, Benachrichtigungs
         return ergebnis;
     }
 
-    /// <summary>Ändert nur den Beginn oder nur das Ende einer Buchung. Es gelten dieselben Regeln wie beim Speichern eines ganzen Tages.</summary>
-    public async Task<Ergebnis> UhrzeitAendernAsync(int mitarbeiterId, int buchungId, bool ende, TimeOnly? zeit, int ausfuehrenderId, bool ohneZeitgrenze)
-    {
-        var buchung = await db.Zeitbuchungen.AsNoTracking().SingleOrDefaultAsync(b => b.Id == buchungId && b.MitarbeiterId == mitarbeiterId);
-        return buchung is null
-            ? Ergebnis.Fehler("Diese Buchung gibt es nicht mehr. Bitte lade die Seite neu.")
-            : await SpeichernAsync(mitarbeiterId, buchung.Datum,
-                [new BuchungEingabe { Id = buchung.Id, Beginn = ende ? buchung.Beginn : zeit, Ende = ende ? zeit : buchung.Ende, Art = buchung.Art }],
-                null, ausfuehrenderId, ohneZeitgrenze);
-    }
-
     private async Task<Ergebnis> UebernehmenAsync(
         int mitarbeiterId, DateOnly datum, IReadOnlyList<BuchungEingabe> zeilen, string? bemerkung, int ausfuehrenderId, bool ohneZeitgrenze)
     {
@@ -335,6 +324,9 @@ public class BuchungsService(ApplicationDbContext db, Uhr uhr, Benachrichtigungs
 
     private void Uebernehmen(Zeitbuchung buchung, BuchungEingabe zeile)
     {
+        var neu = buchung.Id == 0;
+        buchung.BeginnVonHand |= neu || buchung.Beginn != zeile.Beginn;
+        buchung.EndeVonHand = zeile.Ende is not null && (buchung.EndeVonHand || neu || buchung.Ende != zeile.Ende);
         buchung.Beginn = zeile.Beginn!.Value;
         buchung.Ende = zeile.Ende;
         buchung.Art = zeile.Art;

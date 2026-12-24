@@ -15,6 +15,10 @@ public class Zeitbuchung
     public TimeOnly? Ende { get; set; }
 
     public BuchungsArt Art { get; set; }
+
+    /// <summary>Beginn nicht gestempelt, sondern eingetippt. Die Seiten zeigen solche Zeiten in einer anderen Farbe.</summary>
+    public bool BeginnVonHand { get; set; }
+    public bool EndeVonHand { get; set; }
     public DateTime GeaendertAm { get; set; }
     public bool ErinnerungGesendet { get; set; }
 

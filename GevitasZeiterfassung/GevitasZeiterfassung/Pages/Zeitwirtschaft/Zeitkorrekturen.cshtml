@@ -4,6 +4,7 @@
     ViewData["Title"] = "Zeitkorrekturen";
     var bisHeute = Model.Tage.Where(t => !t.IstZukunft).ToList();
     var stand = bisHeute.LastOrDefault();
+    var freigabecodes = ZeitkorrekturenModel.Freigabearten.ToDictionary(f => f.Code, f => f.Art);
 }
 <div class="kopfzeile">
     <div>
@@ -18,14 +19,10 @@
         <input type="hidden" name="monat" value="@Format.MonatIso(Model.Monatsbeginn)" />
     </form>
 </div>
-@if (Model.Auswahl is not null)
-{
-    <partial name="_Tag" model="Model" />
-}
-<section class="karte stapel" id="monat" data-zeit-url="@Url.Page("/Zeitwirtschaft/Zeitkorrekturen", "Zeit", new { ma = Model.Fremd })">
+<section class="karte stapel" id="monat" data-url="@Url.Page("/Zeitwirtschaft/Zeitkorrekturen", new { ma = Model.Fremd })">
     <div class="kopfzeile">
         <h2>@Format.Monat(Model.Monatsbeginn)</h2>
-        <partial name="_Monatswahl" model="new MonatswahlModel(Model.Monatsbeginn, Model.Fremd)" />
+        <partial name="_Monatswahl" model="new MonatswahlModel(Model.Monatsbeginn, Model.Fremd, Format.Iso(Model.Heute))" />
     </div>
     @if (stand is not null)
     {
@@ -46,6 +43,8 @@
                 <th scope="col" class="tagesband"><span class="skala" aria-label="Tagesverlauf"><span>0</span><span>6</span><span>12</span><span>18</span><span>24 Uhr</span></span></th>
                 <th scope="col" class="zahl">Stunden</th>
                 <th scope="col" class="zahl">Saldo</th>
+                <th scope="col" class="notiz">Bemerkung</th>
+                <th scope="col"><span class="nur-vorlesen">Aktionen</span></th>
             </tr>
         </thead>
         <tbody>
@@ -53,16 +52,35 @@
             {
                 var e = tag.Ergebnis;
                 var zaehlt = !tag.IstZukunft && tag.Datum >= Model.Person.Erfassungsbeginn;
-                <tr class="@(tag.IstArbeitstag ? null : "frei") @(tag.IstZukunft ? "zukunft" : null)" aria-current="@(tag.Datum == Model.Tag ? "date" : null)">
-                    <th scope="row"><a asp-page="/Zeitwirtschaft/Zeitkorrekturen" asp-route-tag="@Format.Iso(tag.Datum)" asp-route-ma="@Model.Fremd">@Format.Tag(tag.Datum)</a></th>
+                var aenderbar = Model.IstBearbeitbar(tag.Datum);
+                var abwesenheit = Model.AbwesenheitAm(tag.Datum);
+                var freigaben = Model.FreigabenAm(tag.Datum).ToList();
+                var name = Format.TagLang(tag.Datum);
+
+                // Was das Menü dieses Tages anbietet
+                var moeglich = new List<string> { "bemerkung", abwesenheit is null ? "abwesenheit" : "loeschen" };
+                if (aenderbar) { moeglich.Add("neu"); }
+                if (!tag.IstZukunft) { moeglich.Add("details"); }
+                if (!tag.IstZukunft && Model.IstSelbst) { moeglich.AddRange(["freigabe", "umbuchen"]); }
+                if (Model.UebertragMoeglich && tag.Datum == Model.Heute) { moeglich.Add("uebertrag"); }
+                <tr class="@(tag.IstArbeitstag ? null : "frei") @(tag.IstZukunft ? "zukunft" : null)" aria-current="@(tag.Datum == (Model.Tag ?? Model.Heute) ? "date" : null)"
+                    data-tag="@Format.Iso(tag.Datum)" data-name="@name" data-moeglich="@string.Join(' ', moeglich)"
+                    data-freigegeben="@string.Join(' ', AntragsService.Freigaben.Where(a => tag.Berechtigung?.Hat(a) == true))"
+                    data-wege="@Zeitformat.Dauer(tag.Wegezeit)" data-sonder="@Zeitformat.Dauer(tag.Sonderarbeitszeit)">
+                    <th scope="row">@Format.Tag(tag.Datum)</th>
                     <td>
-                        @if (tag.Buchungen.Count > 0)
+                        <div class="tageszeiten">
+                            <partial name="_Zeiten" model="@((tag.Buchungen, Model.LaufendeId, aenderbar))" />
+                            @if (aenderbar)
+                            {
+                                <button type="button" class="dazu" data-oeffnen="neu" title="Zeit hinzufügen" aria-label="Zeit hinzufügen, @name"><svg class="i"><use href="#i-plus" /></svg></button>
+                            }
+                        </div>
+                        @if (abwesenheit is not null)
                         {
-                            <partial name="_Zeiten" model="@((tag.Buchungen, Model.LaufendeId, Model.IstBearbeitbar(tag.Datum)))" />
-                        }
-                        @if (e.Abwesenheit is { } abwesend)
-                        {
-                            <span class="kuerzel @Format.Farbe(abwesend.Farbe, abwesend.Genehmigt)">@abwesend.Name@(abwesend.Genehmigt ? null : " (beantragt)")</span>
+                            var genehmigt = abwesenheit.Status == AbwesenheitsStatus.Genehmigt;
+                            <button type="button" class="kuerzel @Format.Farbe(abwesenheit.Art!.Farbe, genehmigt)" data-oeffnen="loeschen" title="Zum Löschen anklicken"
+                                    data-id="@abwesenheit.Id" data-art="@abwesenheit.Art.Name" data-von="@Format.Iso(abwesenheit.Von)" data-bis="@Format.Iso(abwesenheit.Bis)" data-stand="@(genehmigt ? "genehmigt" : "offen")">@abwesenheit.Art.Name@(genehmigt ? null : " (beantragt)")</button>
                         }
                         else if (tag.Feiertag is not null)
                         {
@@ -70,7 +88,17 @@
                         }
                         @foreach (var hinweis in e.Hinweise.Where(h => h.Code is not (Regelcodes.PauseErgaenzt or Regelcodes.FehlendeGehenBuchung)))
                         {
-                            <small class="warnung">@hinweis.Text</small>
+                            <small class="warnung">
+                                @hinweis.Text
+                                @if (Model.IstSelbst && freigabecodes.TryGetValue(hinweis.Code, out var art) && freigaben.All(f => f.Antrag.Art != art))
+                                {
+                                    <button type="button" class="verweis" data-oeffnen="freigabe" data-art="@art">Freigabe beantragen</button>
+                                }
+                            </small>
+                        }
+                        @foreach (var (art, antrag) in freigaben)
+                        {
+                            <span class="marke @Format.StatusKlasse(antrag.Status)">@art: @antrag.StatusText</span>
                         }
                     </td>
                     <td class="tagesband">
@@ -95,8 +123,25 @@
                             <span class="@Format.SaldoKlasse(e.SaldoDelta)">@Format.Saldo(e.SaldoDelta)</span>
                         }
                     </td>
+                    <td class="notiz @(tag.Bemerkung is null ? "ohne-text" : null)" data-text="@tag.Bemerkung"><button type="button" class="notiztext" data-notiz title="Bemerkung ändern" aria-label="Bemerkung, @name">@tag.Bemerkung</button></td>
+                    <td class="mehr"><button type="button" class="dazu" data-oeffnen="menue" title="Mehr" aria-label="Mehr für @name"><svg class="i"><use href="#i-punkte" /></svg></button></td>
                 </tr>
             }
         </tbody>
     </table>
+    <ul class="legende">
+        <li><span class="zeit hand">08:00</span>von Hand eingetragen</li>
+        <li><span class="zeit">08:00</span>gestempelt</li>
+    </ul>
 </section>
+<partial name="_Fenster" model="Model" />
+<div class="speicherleiste" id="speicherleiste" role="region" aria-label="Nicht gespeicherte Änderungen" hidden>
+    <span data-anzahl aria-live="polite"></span>
+    @if (!Model.IstSelbst)
+    {
+        <input name="grund" maxlength="1000" placeholder="Grund für @Model.Person.Vorname (freiwillig)" aria-label="Grund der Änderung" autocomplete="off" />
+    }
+    <button type="button" class="knopf schlicht klein" data-verwerfen>Verwerfen</button>
+    <button type="button" class="knopf klein" data-speichern>Speichern</button>
+</div>
+<p class="toast" id="toast" role="status"></p>

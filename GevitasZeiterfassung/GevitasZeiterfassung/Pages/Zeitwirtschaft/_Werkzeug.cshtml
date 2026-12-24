@@ -1,0 +1,10 @@
+@* Eigenschaft und Löschen neben einer Uhrzeit, die gerade bearbeitet wird *@
+<span class="werkzeug">
+    <select name="art" aria-label="Eigenschaft">
+        @foreach (var art in Enum.GetValues<BuchungsArt>())
+        {
+            <option value="@art">@art.Text()</option>
+        }
+    </select>
+    <button type="button" data-loeschen title="Buchung löschen" aria-label="Buchung löschen"><svg class="i"><use href="#i-papierkorb" /></svg></button>
+</span>

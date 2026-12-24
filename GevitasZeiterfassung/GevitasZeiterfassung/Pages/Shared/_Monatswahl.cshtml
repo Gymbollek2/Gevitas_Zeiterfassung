@@ -1,6 +1,6 @@
 @model MonatswahlModel
 <nav class="blaettern" aria-label="Monat wechseln">
     <a class="knopf schlicht klein nur-symbol" asp-route-monat="@Format.MonatIso(Model.Monat.AddMonths(-1))" asp-route-ma="@Model.Ma" aria-label="Voriger Monat"><svg class="i"><use href="#i-zurueck" /></svg></a>
-    <a class="knopf schlicht klein" asp-route-ma="@Model.Ma">Heute</a>
+    <a class="knopf schlicht klein" asp-route-tag="@Model.Heute" asp-route-ma="@Model.Ma">Heute</a>
     <a class="knopf schlicht klein nur-symbol" asp-route-monat="@Format.MonatIso(Model.Monat.AddMonths(1))" asp-route-ma="@Model.Ma" aria-label="Nächster Monat"><svg class="i"><use href="#i-vor" /></svg></a>
 </nav>

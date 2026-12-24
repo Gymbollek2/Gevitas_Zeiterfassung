@@ -1,47 +1,41 @@
-@* Die Buchungen eines Tages als Liste; die laufende ist gekennzeichnet. *@
-@* Aenderbar: site.js macht aus einer angeklickten Uhrzeit ein Eingabefeld und speichert sie. *@
+@* Die Buchungen eines Tages als Liste. Von Hand eingetragene Zeiten haben eine eigene Farbe. *@
+@* Aenderbar: In den Zeitkorrekturen macht site.js aus einer angeklickten Uhrzeit ein Eingabefeld. *@
 @model (IReadOnlyList<Zeitbuchung> Buchungen, int? LaufendeId, bool Aenderbar)
 @{
-    void Zeit(Zeitbuchung b, string feld, TimeOnly? zeit)
+    void Zeit(string feld, TimeOnly? zeit, bool vonHand)
     {
         var text = zeit is null ? "offen" : Zeitformat.Uhrzeit(zeit);
+        var klasse = vonHand ? "zeit hand" : "zeit";
+        var hinweis = vonHand ? "Von Hand eingetragen" : null;
         if (Model.Aenderbar)
         {
-            <button type="button" class="zeit" data-zeit="@b.Id" data-feld="@feld" title="Zum Ändern anklicken" aria-label="@feld @text ändern">@text</button>
+            <button type="button" class="@klasse" data-feld="@feld" title="@(hinweis is null ? null : hinweis + ". ")Zum Ändern anklicken">@text</button>
         }
         else
         {
-            @text
+            <span class="@klasse" title="@hinweis">@text</span>
         }
     }
 }
 <ul class="zeiten">
     @foreach (var b in Model.Buchungen)
     {
-        <li>
-            @if (b.Art == BuchungsArt.KrankUntertaegig)
-            {
-                <span class="spanne">ab @{ Zeit(b, "Beginn", b.Beginn); }</span>
-            }
-            else
-            {
-                <span class="spanne">@{ Zeit(b, "Beginn", b.Beginn); } – @{ Zeit(b, "Ende", b.Ende); }</span>
-            }
-            @if (b.EndetAmFolgetag)
-            {
-                <small>(+1 Tag)</small>
-            }
-            @if (b.Art != BuchungsArt.Arbeit)
-            {
-                <small>@b.Art.Text()</small>
-            }
+        var krank = b.Art == BuchungsArt.KrankUntertaegig;
+        <li data-id="@b.Id" data-beginn="@Zeitformat.Uhrzeit(b.Beginn)" data-ende="@Zeitformat.Uhrzeit(b.Ende)" data-art="@b.Art">
+            <span class="spanne"><span class="ab" hidden="@(!krank)">ab </span>@{ Zeit("beginn", b.Beginn, b.BeginnVonHand); }<span class="bis" hidden="@krank"> – @{ Zeit("ende", b.Ende, b.EndeVonHand); }</span></span>
+            <small class="folgetag" hidden="@(!b.EndetAmFolgetag)">(+1 Tag)</small>
+            <small class="art" hidden="@(b.Art == BuchungsArt.Arbeit)">@b.Art.Text()</small>
             @if (b.Id == Model.LaufendeId)
             {
                 <span class="marke laeuft">läuft</span>
             }
-            else if (b.Ende is null && b.Art != BuchungsArt.KrankUntertaegig)
+            else if (b.Ende is null && !krank)
             {
                 <span class="marke fehlt">Ende fehlt</span>
+            }
+            @if (Model.Aenderbar)
+            {
+                <button type="button" class="verweis" data-rueckgaengig hidden>Rückgängig</button>
             }
         </li>
     }

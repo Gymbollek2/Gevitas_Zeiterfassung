@@ -467,11 +467,17 @@ namespace GevitasZeiterfassung.Migrations
                     b.Property<TimeOnly>("Beginn")
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("BeginnVonHand")
+                        .HasColumnType("INTEGER");
+
                     b.Property<DateOnly>("Datum")
                         .HasColumnType("TEXT");
 
                     b.Property<TimeOnly?>("Ende")
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("EndeVonHand")
+                        .HasColumnType("INTEGER");
 
                     b.Property<bool>("ErinnerungGesendet")
                         .HasColumnType("INTEGER");

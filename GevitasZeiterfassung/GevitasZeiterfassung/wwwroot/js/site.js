@@ -145,171 +145,374 @@ document.querySelectorAll('[data-alle]').forEach(alle => {
     });
 });
 
-// Zeiten eines Tages: Zeilen ergänzen und vor dem Speichern zeigen, was sich ändert
-function zeilenVorbereiten(formular) {
-    const liste = formular.querySelector('.zeilen');
-    const dialog = formular.querySelector('dialog');
-    const zeilen = () => [...liste.querySelectorAll('.zeile:not(.kopf)')];
-    const feld = (zeile, name) => zeile.querySelector(`[name$="].${name}"]`);
+// ---------- Zeitkorrekturen: alles direkt in der Monatstabelle ----------
 
-    formular.querySelector('[data-zeile-neu]').addEventListener('click', () => {
-        const neu = formular.querySelector('template').content.cloneNode(true);
-        const nummer = zeilen().length;
-        neu.querySelectorAll('[name]').forEach(e => e.name = e.name.replace('#', nummer));
-        liste.append(neu);
-        feld(zeilen().at(-1), 'Beginn').focus();
-    });
-
-    const aenderung = zeile => {
-        const alt = zeile.dataset.alt;
-        const [beginn, ende] = [feld(zeile, 'Beginn').value, feld(zeile, 'Ende').value];
-        const neu = `${beginn} – ${ende || 'offen'}, ${feld(zeile, 'Art').selectedOptions[0].text}`;
-        if (feld(zeile, 'Loeschen').checked) {
-            return alt && ['Gelöscht', alt];
-        }
-        return alt ? alt !== neu && ['Geändert', `${alt} → ${neu}`] : (beginn || ende) && ['Neu', neu];
-    };
-
-    formular.querySelector('[data-uebernehmen]').addEventListener('click', event => {
-        const aenderungen = zeilen().map(aenderung).filter(Boolean);
-        if (dialog.open || aenderungen.length === 0 || !formular.checkValidity()) {
-            return;
-        }
-        event.preventDefault();
-        dialog.querySelector('ul').replaceChildren(...aenderungen.map(([titel, text]) => {
-            const punkt = document.createElement('li');
-            punkt.append(Object.assign(document.createElement('small'), { textContent: titel }), text);
-            return punkt;
-        }));
-        dialog.showModal();
-    });
+const speicherleiste = document.getElementById('speicherleiste');
+if (speicherleiste) {
+    zeitkorrekturen();
 }
-document.querySelectorAll('[data-zeilen]').forEach(zeilenVorbereiten);
 
-// Uhrzeit in der Monatsliste anklicken: Genau dort erscheint ein Eingabefeld.
-// Eingabetaste oder Klick daneben speichert, Esc bricht ab.
-document.addEventListener('click', event => {
-    const knopf = event.target.closest('button[data-zeit]');
-    if (!knopf) {
-        return;
-    }
-    const alt = /\d/.test(knopf.textContent) ? knopf.textContent.trim() : '';
-    const platz = Object.assign(document.createElement('span'), { className: 'zeitfeld' });
-    const feld = Object.assign(document.createElement('input'), { type: 'time', value: alt, title: 'Eingabetaste speichert, Esc bricht ab' });
-    feld.setAttribute('aria-label', knopf.dataset.feld);
-    Object.assign(platz.dataset, { zeit: knopf.dataset.zeit, feld: knopf.dataset.feld });
-    platz.append(feld);
-    knopf.replaceWith(platz);
-    feld.focus();
-    if (matchMedia('(pointer: coarse)').matches) {
-        feld.showPicker?.();
-    }
+// Änderungen an Zeiten und Bemerkungen bleiben in der Tabelle stehen, bis jemand auf „Speichern“ klickt.
+function zeitkorrekturen() {
+    const fenster = document.getElementById('fenster');
+    const toast = document.getElementById('toast');
+    const tabelle = () => document.getElementById('monat');
+    const zeileVon = datum => tabelle().querySelector(`tr[data-tag="${datum}"]`);
+    const vorlage = id => document.getElementById(id).content.firstElementChild.cloneNode(true);
+    const artname = art => document.getElementById('werkzeug').content.querySelector(`[value=${art}]`).text;
 
-    // Beim Entfernen verliert das Feld den Fokus und würde sonst noch einmal speichern.
-    let [beschaeftigt, abgelehnt] = [false, null];
-    const beenden = () => {
-        const fokus = document.activeElement === feld;
-        beschaeftigt = true;
-        platz.replaceWith(knopf);
-        if (fokus) {
-            knopf.focus({ preventScroll: true });
-        }
-    };
-    const fehler = text => {
-        platz.querySelector('[role=alert]')?.remove();
-        const hinweis = Object.assign(document.createElement('span'), { textContent: text });
-        hinweis.setAttribute('role', 'alert');
-        platz.append(hinweis);
-        [beschaeftigt, abgelehnt] = [false, feld.value];
-        feld.focus();
-    };
-    const speichern = async () => {
-        if (beschaeftigt) {
-            return;
-        }
-        if (feld.value === alt && !feld.validity.badInput) {
-            beenden();
-            return;
-        }
-        if (!feld.value) {
-            fehler('Bitte gib eine vollständige Uhrzeit ein.');
-            return;
-        }
-        beschaeftigt = true;
-        const daten = new URLSearchParams({
-            id: knopf.dataset.zeit, ende: knopf.dataset.feld === 'Ende', zeit: feld.value,
-            __RequestVerificationToken: document.querySelector('[name=__RequestVerificationToken]').value
+    // ----- Was hat sich geändert? -----
+    const gespeichert = li => ({ beginn: li.dataset.beginn, ende: li.dataset.ende, art: li.dataset.art, loeschen: false });
+    const stand = li => li.stand ??= gespeichert(li);
+    const gleich = (a, b) => ['beginn', 'ende', 'art', 'loeschen'].every(feld => a[feld] === b[feld]);
+    const neueWerte = li => Object.fromEntries(['beginn', 'ende', 'art'].map(name => [name, li.querySelector(`[name=${name}]`).value]));
+
+    function buchungen(zeile) {
+        return [...zeile.querySelectorAll('.zeiten > li')].flatMap(li => {
+            if (li.classList.contains('neu')) {
+                const werte = neueWerte(li);
+                return werte.beginn || werte.ende ? [werte] : [];
+            }
+            return gleich(stand(li), gespeichert(li)) ? [] : [{ id: li.dataset.id, ...stand(li) }];
         });
-        try {
-            const antwort = await fetch(document.getElementById('monat').dataset.zeitUrl, { method: 'POST', body: daten });
-            if (!antwort.headers.get('content-type')?.includes('json')) {
-                location.reload(); // zum Beispiel inzwischen abgemeldet
-                return;
-            }
-            const { erfolg, meldung } = await antwort.json();
-            if (erfolg) {
-                await monatAktualisieren(knopf);
-            } else {
-                fehler(meldung);
-            }
-        } catch {
-            fehler('Das hat nicht geklappt. Bitte prüfe deine Verbindung und versuche es noch einmal.');
-        }
+    }
+    const notiz = zeile => {
+        const zelle = zeile.querySelector('td.notiz');
+        return zelle.text !== undefined && zelle.text.trim() !== zelle.dataset.text ? zelle.text : null;
     };
-    feld.addEventListener('keydown', e => {
-        if (e.key === 'Enter') {
-            e.preventDefault();
-            speichern();
-        } else if (e.key === 'Escape') {
-            beenden();
-        }
-    });
-    feld.addEventListener('blur', () => {
-        if (document.hasFocus() && !beschaeftigt && !('ersetzt' in platz.dataset)) {
-            // Wer nach einer Fehlermeldung einfach weitergeht, will die Änderung nicht mehr.
-            abgelehnt !== null && feld.value === abgelehnt ? beenden() : speichern();
-        }
-    });
-});
+    const anzahl = zeile => buchungen(zeile).length + (notiz(zeile) === null ? 0 : 1);
+    const geaenderteTage = () => [...tabelle().querySelectorAll('tr[data-tag]')].filter(anzahl);
 
-// Nach dem Speichern nur die Teile austauschen, deren Zahlen sich ändern. Die Seite springt dadurch nicht.
-async function monatAktualisieren(geaendert) {
-    const adresse = new URL(location);
-    adresse.searchParams.delete('handler');
-    const neu = new DOMParser().parseFromString(await (await fetch(adresse)).text(), 'text/html');
-    const knopf = ({ zeit, feld }) => document.querySelector(`button[data-zeit="${zeit}"][data-feld="${feld}"]`);
-
-    // Wurde inzwischen schon die nächste Uhrzeit angeklickt, bleibt sie offen.
-    const naechstes = [...document.querySelectorAll('.zeitfeld')]
-        .find(({ dataset: d }) => d.zeit !== geaendert.dataset.zeit || d.feld !== geaendert.dataset.feld);
-    const getippt = naechstes?.querySelector('input').value;
-    if (naechstes) {
-        naechstes.dataset.ersetzt = '';
+    function leisteZeigen() {
+        const summe = geaenderteTage().reduce((n, zeile) => n + anzahl(zeile), 0);
+        speicherleiste.hidden = summe === 0;
+        speicherleiste.querySelector('[data-anzahl]').textContent = summe === 1 ? '1 Änderung' : `${summe} Änderungen`;
     }
 
-    const [tagAlt, tagNeu] = [document.getElementById('tag'), neu.getElementById('tag')];
-    if (tagAlt && tagNeu) {
-        const formular = tagAlt.querySelector('[data-zeilen]');
-        const angefangen = formular && [...formular.elements].some(e =>
-            ('defaultValue' in e && e.value !== e.defaultValue) || e.checked !== e.defaultChecked || e.selectedOptions?.[0]?.defaultSelected === false);
-        if (angefangen) {
-            const zahlen = tagNeu.querySelectorAll('.rechnung');
-            tagAlt.querySelectorAll('.rechnung').forEach((liste, i) => zahlen[i] && liste.replaceWith(zahlen[i]));
+    function buchungZeigen(li) {
+        const [jetzt, vorher] = [stand(li), gespeichert(li)];
+        for (const seite of ['beginn', 'ende']) {
+            const knopf = li.querySelector(`[data-feld=${seite}]`);
+            knopf.textContent = jetzt[seite] || 'offen';
+            knopf.classList.toggle('geaendert', jetzt[seite] !== vorher[seite]);
+        }
+        const krank = jetzt.art === 'KrankUntertaegig';
+        li.querySelector('.ab').hidden = !krank;
+        li.querySelector('.bis').hidden = krank;
+        li.querySelector('.folgetag').hidden = !jetzt.ende || jetzt.ende >= jetzt.beginn;
+        const art = li.querySelector('.art');
+        art.textContent = artname(jetzt.art);
+        art.hidden = jetzt.art === 'Arbeit' && vorher.art === 'Arbeit';
+        art.classList.toggle('geaendert', jetzt.art !== vorher.art);
+        li.classList.toggle('entfernt', jetzt.loeschen);
+        li.querySelector('[data-rueckgaengig]').hidden = !jetzt.loeschen;
+        leisteZeigen();
+    }
+
+    // Klick daneben oder Eingabetaste schließt ein Feld und behält die Eingabe, Esc verwirft sie.
+    function feldFuehren(platz, { fertig, verwerfen }) {
+        platz.addEventListener('focusout', e => {
+            if (platz.isConnected && document.hasFocus() && !platz.contains(e.relatedTarget)) {
+                fertig();
+            }
+        });
+        platz.addEventListener('keydown', e => {
+            if (e.key === 'Enter' && !e.shiftKey && e.target.tagName !== 'BUTTON') {
+                e.preventDefault();
+                fertig(true);
+            } else if (e.key === 'Escape') {
+                verwerfen();
+            }
+        });
+        // Safari gibt angeklickten Knöpfen keinen Fokus und würde das Feld vor dem Klick schließen.
+        platz.querySelectorAll('button').forEach(knopf => knopf.addEventListener('mousedown', e => e.preventDefault()));
+    }
+
+    function uhrzeitBearbeiten(knopf) {
+        const li = knopf.closest('li');
+        const seite = knopf.dataset.feld;
+        const werte = stand(li);
+        const vorher = { ...werte };
+        const platz = Object.assign(document.createElement('span'), { className: 'zeitfeld' });
+        const feld = Object.assign(document.createElement('input'), { type: 'time', value: werte[seite] });
+        feld.setAttribute('aria-label', seite === 'beginn' ? 'Beginn' : 'Ende');
+        const werkzeug = vorlage('werkzeug');
+        const eigenschaft = werkzeug.querySelector('select');
+        eigenschaft.value = werte.art;
+        platz.append(feld, werkzeug);
+        knopf.replaceWith(platz);
+        feld.focus();
+        if (matchMedia('(pointer: coarse)').matches) {
+            navigator.userActivation?.isActive && feld.showPicker?.();
+        }
+
+        const schliessen = fokus => {
+            platz.replaceWith(knopf);
+            buchungZeigen(li);
+            if (fokus === true) {
+                knopf.focus({ preventScroll: true });
+            }
+        };
+        feld.addEventListener('input', () => {
+            if (!feld.validity.badInput) {
+                werte[seite] = feld.value;
+                leisteZeigen();
+            }
+        });
+        eigenschaft.addEventListener('change', () => {
+            werte.art = eigenschaft.value;
+            werte.ende = werte.art === 'KrankUntertaegig' ? '' : werte.ende;
+            leisteZeigen();
+        });
+        werkzeug.querySelector('[data-loeschen]').addEventListener('click', () => {
+            werte.loeschen = true;
+            schliessen();
+        });
+        feldFuehren(platz, { fertig: schliessen, verwerfen: () => { Object.assign(werte, vorher); schliessen(true); } });
+    }
+
+    function buchungHinzufuegen(zeile) {
+        const li = vorlage('neue-buchung');
+        const entfernen = () => {
+            li.remove();
+            leisteZeigen();
+        };
+        zeile.querySelector('.zeiten').append(li);
+        li.addEventListener('input', leisteZeigen);
+        li.querySelector('[data-loeschen]').addEventListener('click', entfernen);
+        feldFuehren(li, {
+            fertig: () => {
+                const { beginn, ende } = neueWerte(li);
+                if (!beginn && !ende) {
+                    entfernen();
+                }
+            },
+            verwerfen: entfernen
+        });
+        li.querySelector('input').focus();
+    }
+
+    function notizBearbeiten(knopf) {
+        const zelle = knopf.closest('td');
+        const vorher = zelle.text;
+        const feld = Object.assign(document.createElement('textarea'), { value: vorher ?? zelle.dataset.text, rows: 1, maxLength: 1000, placeholder: 'Bemerkung' });
+        feld.setAttribute('aria-label', 'Bemerkung');
+        const platz = Object.assign(document.createElement('span'), { className: 'notizfeld' });
+        platz.append(feld);
+        knopf.replaceWith(platz);
+        zelle.classList.remove('ohne-text');
+        feld.focus();
+
+        const schliessen = fokus => {
+            const text = (zelle.text ?? zelle.dataset.text).trim();
+            knopf.textContent = text;
+            knopf.classList.toggle('geaendert', text !== zelle.dataset.text);
+            zelle.classList.toggle('ohne-text', !text && !zelle.dataset.text);
+            platz.replaceWith(knopf);
+            leisteZeigen();
+            if (fokus === true) {
+                knopf.focus({ preventScroll: true });
+            }
+        };
+        feld.addEventListener('input', () => {
+            zelle.text = feld.value;
+            leisteZeigen();
+        });
+        feldFuehren(platz, { fertig: schliessen, verwerfen: () => { zelle.text = vorher; schliessen(true); } });
+    }
+
+    // ----- Speichern -----
+    function melden(text) {
+        toast.textContent = text;
+        toast.classList.add('an');
+        clearTimeout(toast.ende);
+        toast.ende = setTimeout(() => toast.classList.remove('an'), 6000);
+    }
+
+    async function senden(handler, daten) {
+        const adresse = new URL(tabelle().dataset.url, location);
+        adresse.searchParams.set('handler', handler);
+        daten.set('__RequestVerificationToken', document.querySelector('[name=__RequestVerificationToken]').value);
+        try {
+            const antwort = await fetch(adresse, { method: 'POST', body: daten });
+            return antwort.headers.get('content-type')?.includes('json')
+                ? await antwort.json()
+                : { erfolg: false, meldung: 'Du bist nicht mehr angemeldet. Bitte lade die Seite neu.' };
+        } catch {
+            return { erfolg: false, meldung: 'Keine Verbindung. Bitte versuche es gleich noch einmal.' };
+        }
+    }
+
+    // Lädt nur die Tabelle neu. Zeilen mit Änderungen, die noch nicht gespeichert sind, bleiben, wie sie sind.
+    async function aktualisieren(behalten = geaenderteTage()) {
+        const seite = new DOMParser().parseFromString(await (await fetch(location)).text(), 'text/html');
+        const neu = seite.getElementById('monat');
+        if (!neu) {
+            location.reload();
+            return;
+        }
+        behalten.forEach(zeile => neu.querySelector(`tr[data-tag="${zeile.dataset.tag}"]`)?.replaceWith(zeile));
+        tabelle().replaceWith(neu);
+        leisteZeigen();
+    }
+
+    async function speichern() {
+        const knoepfe = speicherleiste.querySelectorAll('button');
+        knoepfe.forEach(knopf => knopf.disabled = true);
+        const grund = speicherleiste.querySelector('[name=grund]');
+        const [gelungen, misslungen] = [[], []];
+        for (const zeile of geaenderteTage()) {
+            zeile.querySelector('.zeilenfehler')?.remove();
+            const antworten = [];
+            const zeilen = buchungen(zeile);
+            if (zeilen.length > 0) {
+                const daten = new FormData();
+                daten.set('tag', zeile.dataset.tag);
+                daten.set('grund', grund?.value ?? '');
+                zeilen.forEach((werte, i) => Object.entries(werte).forEach(([name, wert]) => daten.set(`zeilen[${i}].${name}`, wert)));
+                antworten.push(await senden('Speichern', daten));
+            }
+            if (notiz(zeile) !== null && antworten.every(a => a.erfolg)) {
+                const daten = new FormData();
+                daten.set('tag', zeile.dataset.tag);
+                daten.set('text', notiz(zeile));
+                antworten.push(await senden('Bemerkung', daten));
+            }
+            const fehler = antworten.find(a => !a.erfolg);
+            if (fehler) {
+                const hinweis = Object.assign(document.createElement('p'), { className: 'zeilenfehler', textContent: fehler.meldung });
+                hinweis.setAttribute('role', 'alert');
+                zeile.cells[1].append(hinweis);
+            }
+            (fehler ? misslungen : gelungen).push(zeile);
+        }
+        const tage = gelungen.map(zeile => zeile.dataset.tag);
+        if (tage.length > 0) {
+            await aktualisieren(misslungen);
+            tage.forEach(tag => zeileVon(tag)?.classList.add('gespeichert'));
+        }
+        knoepfe.forEach(knopf => knopf.disabled = false);
+        misslungen[0]?.scrollIntoView({ block: 'nearest' });
+        if (misslungen.length === 0) {
+            if (grund) {
+                grund.value = '';
+            }
+            melden('Gespeichert.');
+        }
+    }
+
+    // ----- Fenster an der Zeile: Menü des Tages und Formulare -----
+    function fensterZeigen(teil, zeile, anker) {
+        fenster.zeile = zeile;
+        fenster.anker = anker;
+        fenster.querySelectorAll('[data-teil]').forEach(e => e.hidden = e.dataset.teil !== teil);
+        fenster.querySelector('[data-titel]').textContent = zeile.dataset.name;
+        if (!fenster.matches(':popover-open')) {
+            fenster.showPopover();
+        }
+        // Unter dem angeklickten Knopf, bei zu wenig Platz darüber. Auf dem Handy legt es das CSS nach unten.
+        const [stelle, { offsetWidth: breite, offsetHeight: hoehe }] = [anker.getBoundingClientRect(), fenster];
+        const links = stelle.left < innerWidth / 2 ? stelle.left : stelle.right - breite;
+        const oben = stelle.bottom + 8 + hoehe > innerHeight && stelle.top - 8 - hoehe > 0 ? stelle.top - 8 - hoehe : stelle.bottom + 8;
+        fenster.style.left = `${Math.max(12, Math.min(links, innerWidth - breite - 12)) + scrollX}px`;
+        fenster.style.top = `${oben + scrollY}px`;
+        fenster.querySelector(`[data-teil=${teil}] :is(select, input:not([type=hidden]), button):not([hidden], :disabled)`)?.focus({ preventScroll: true });
+    }
+
+    async function oeffnen(was, zeile, anker, knopf) {
+        const tag = zeile.dataset;
+        const eintrag = zeile.querySelector('.kuerzel[data-id]')?.dataset;
+        const formular = fenster.querySelector(`form[data-teil=${was}]`);
+        formular?.reset();
+        formular?.querySelector('[role=alert]')?.remove();
+        if (was === 'neu' || was === 'bemerkung') {
+            fenster.hidePopover();
+            was === 'neu' ? buchungHinzufuegen(zeile) : notizBearbeiten(zeile.querySelector('[data-notiz]'));
+            return;
+        }
+        if (was === 'menue') {
+            fenster.querySelectorAll('[data-teil=menue] button').forEach(b => b.hidden = !tag.moeglich.split(' ').includes(b.dataset.oeffnen));
+            fenster.querySelector('[data-name]').textContent = eintrag?.art ?? '';
+        } else if (was === 'abwesenheit') {
+            formular.querySelectorAll('[data-heute]').forEach(feld => feld.value = tag.tag);
+            formular.querySelector('[data-hinweis-text]').hidden = true;
+        } else if (was === 'loeschen') {
+            formular.elements.id.value = eintrag.id;
+            formular.querySelectorAll('[data-wenn]').forEach(e => e.hidden = e.dataset.wenn !== eintrag.stand);
+            for (const name of ['von', 'bis']) {
+                Object.assign(formular.elements[name], { value: eintrag.stand === 'offen' ? eintrag[name] : tag.tag, min: eintrag.von, max: eintrag.bis });
+            }
+        } else if (was === 'freigabe') {
+            formular.querySelectorAll('[name=arten]').forEach(haken => {
+                haken.disabled = tag.freigegeben.split(' ').includes(haken.value);
+                haken.checked = haken.disabled || haken.value === knopf.dataset.art;
+            });
+        } else if (was === 'umbuchen') {
+            formular.querySelectorAll('option').forEach(o => o.textContent = `${o.dataset.konto === 'wege' ? 'Wegezeit' : 'Sonderarbeitszeit'} (${tag[o.dataset.konto]})`);
+        } else if (was === 'details') {
+            const adresse = new URL(tabelle().dataset.url, location);
+            adresse.searchParams.set('handler', 'Details');
+            adresse.searchParams.set('tag', tag.tag);
+            fenster.querySelector('[data-teil=details]').innerHTML = await (await fetch(adresse)).text();
+        }
+        fensterZeigen(was, zeile, anker);
+    }
+
+    fenster.addEventListener('submit', async event => {
+        event.preventDefault();
+        event.stopPropagation(); // sonst sperrt der Schutz vor Doppelklicks das Formular auch für den nächsten Tag
+        const formular = event.target;
+        const knopf = formular.querySelector('[type=submit]');
+        const daten = new FormData(formular);
+        daten.set('tag', fenster.zeile.dataset.tag);
+        knopf.disabled = true;
+        const { erfolg, meldung } = await senden(formular.dataset.handler, daten);
+        knopf.disabled = false;
+        formular.querySelector('[role=alert]')?.remove();
+        if (erfolg) {
+            fenster.hidePopover();
+            await aktualisieren();
+            melden(meldung);
         } else {
-            const offen = [...tagAlt.querySelectorAll('.klappen details')].map(d => d.open);
-            tagNeu.querySelectorAll('.klappen details').forEach((d, i) => d.open = offen[i] ?? d.open);
-            tagAlt.replaceWith(tagNeu);
-            tagNeu.querySelectorAll('[data-zeilen]').forEach(zeilenVorbereiten);
+            const hinweis = Object.assign(document.createElement('p'), { className: 'hinweis fehler', textContent: meldung });
+            hinweis.setAttribute('role', 'alert');
+            formular.prepend(hinweis);
         }
-    }
-    document.getElementById('monat').replaceWith(neu.getElementById('monat'));
+    });
 
-    knopf(geaendert.dataset)?.classList.add('gespeichert');
-    if (naechstes) {
-        knopf(naechstes.dataset)?.click();
-        document.activeElement.value = getippt;
-    } else {
-        knopf(geaendert.dataset)?.focus({ preventScroll: true });
+    document.addEventListener('click', event => {
+        const knopf = event.target.closest('#monat button, #fenster [data-oeffnen], #speicherleiste button');
+        if (!knopf) {
+            return;
+        }
+        const daten = knopf.dataset;
+        if (daten.oeffnen) {
+            const zeile = knopf.closest('tr') ?? fenster.zeile;
+            oeffnen(daten.oeffnen, zeile, knopf.closest('tr') ? knopf : fenster.anker, knopf);
+        } else if (daten.feld) {
+            uhrzeitBearbeiten(knopf);
+        } else if ('rueckgaengig' in daten) {
+            const li = knopf.closest('li');
+            stand(li).loeschen = false;
+            buchungZeigen(li);
+        } else if ('notiz' in daten) {
+            notizBearbeiten(knopf);
+        } else if ('speichern' in daten) {
+            speichern();
+        } else if ('verwerfen' in daten) {
+            aktualisieren([]);
+        }
+    });
+
+    addEventListener('beforeunload', event => {
+        if (!speicherleiste.hidden) {
+            event.preventDefault();
+        }
+    });
+
+    // Links aus Mails, Berichten und Hinweisen führen zu einem bestimmten Tag.
+    if (new URLSearchParams(location.search).has('tag')) {
+        tabelle().querySelector('[aria-current=date]')?.scrollIntoView({ block: 'center' });
     }
 }
 

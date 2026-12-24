@@ -56,7 +56,7 @@ public class StempeluhrTests : AppTests
         App.Uhr.Utc += TimeSpan.FromHours(8);
         Erfolg(await StempelnAsync(id, TerminalAktion.Gehen));
 
-        Assert.Contains("22:00 – 06:00", (await (await App.LoginAsync("m1")).GetAsync("/Zeitkorrekturen?tag=2026-07-15")).Html);
+        Assert.Contains("data-beginn=\"22:00\" data-ende=\"06:00\"", (await (await App.LoginAsync("m1")).GetAsync("/Zeitkorrekturen?tag=2026-07-15")).Html);
         Assert.Equal(0, (await TagAsync(id, Heute)).Ergebnis.ArbeitszeitMinuten);
         Erfolg(await App.MitAsync((AntragsService s) => s.FreigabeBeantragenAsync(id, Heute, [AntragsArt.ArbeitNachRahmen], null)));
         Assert.Equal(450, (await TagAsync(id, Heute)).Ergebnis.ArbeitszeitMinuten); // 8 Stunden ohne 30 Minuten Pause

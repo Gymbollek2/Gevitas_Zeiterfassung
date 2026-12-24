@@ -210,12 +210,9 @@ form[data-gesendet] .knopf { opacity: .6; }
 .codes li { display: flex; align-items: baseline; gap: .7rem; }
 .codes .kuerzel { flex: none; min-width: 3.9rem; text-align: center; }
 
-.verlauf, .aenderungen, .nachrichten { display: grid; margin: 0; list-style: none; }
+.verlauf, .nachrichten { display: grid; margin: 0; list-style: none; }
 .verlauf { gap: .8rem; }
 .verlauf :is(strong, span, small) { display: block; font-weight: 500; }
-.aenderungen { gap: .5rem; padding: 0; }
-.aenderungen li { padding: .6rem .8rem; border-radius: 10px; background: var(--flaeche-2); font-variant-numeric: tabular-nums; }
-.aenderungen small { display: block; }
 
 .nachrichten { padding: 0; }
 .nachrichten li + li { border-top: 1px solid var(--rand); }
@@ -255,17 +252,6 @@ input:not([type=checkbox], [type=radio]), select, textarea {
 input:not([type=checkbox], [type=radio]):focus, select:focus, textarea:focus { outline: 3px solid color-mix(in srgb, var(--akzent) 35%, transparent); outline-offset: 0; border-color: var(--akzent); }
 ::placeholder { color: var(--leise); opacity: 1; }
 textarea { display: block; resize: vertical; }
-
-/* Zeiten eines Tages: Beginn, Ende, Eigenschaft und Löschen in einer Zeile */
-.zeilen { display: grid; gap: .5rem; }
-.zeile { display: grid; grid-template-columns: 1fr 1fr 1.25fr 2.75rem; gap: .5rem; align-items: center; }
-.zeile.kopf { color: var(--leise); font-size: .875rem; font-weight: 600; }
-.zeile :is(input, select) { padding-inline: .6rem; }
-.loeschen { position: relative; }
-.loeschen input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
-.loeschen:has(:focus-visible) { outline: 3px solid var(--akzent); outline-offset: 2px; }
-.loeschen:has(:checked) { background: var(--rot-zart); border-color: var(--rot); color: var(--rot); }
-.zeile:has(.loeschen :checked) :is(input:not([type=checkbox]), select) { opacity: .5; text-decoration: line-through; }
 
 .mit-symbol { position: relative; }
 .mit-symbol > .i { position: absolute; left: .9rem; top: 50%; translate: 0 -50%; color: var(--leise); pointer-events: none; }
@@ -394,29 +380,111 @@ tbody tr:hover { background: var(--flaeche-2); }
 .zeiten li { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem .5rem; }
 .spanne { white-space: nowrap; }
 
-/* Uhrzeiten der Monatsliste: Beim Klick wird daraus an derselben Stelle ein Eingabefeld, ohne dass etwas verrutscht. */
-button.zeit { margin: -.2rem 0; padding: .2rem 0; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; font-variant-numeric: inherit; letter-spacing: inherit; cursor: text; }
-button.zeit:hover { background: var(--akzent-zart); color: var(--akzent-stark); }
-button.zeit.gespeichert { animation: gespeichert 1.6s ease-out; }
+/* Von Hand eingetragene Zeiten in eigener Farbe, noch nicht gespeicherte zusätzlich hinterlegt */
+.hand, .geaendert { --f: light-dark(#6440b8, #c0a9ff); color: var(--f); font-weight: 600; }
+.geaendert { border-radius: 6px; background: color-mix(in srgb, var(--f) 16%, var(--flaeche)) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--f) 16%, var(--flaeche)); }
+
+/* Monatstabelle zum Bearbeiten. Angeklickte Texte werden an derselben Stelle zum Feld, ohne dass etwas verrutscht. */
+#monat { container-type: inline-size; }
+.monat { table-layout: fixed; } /* feste Breiten, damit beim Bearbeiten nichts springt */
+.monat th:nth-child(1) { width: 6.8rem; }
+.monat th:nth-child(2) { width: 20rem; }
+.monat th.tagesband { width: 20%; }
+.monat th.zahl { width: 5.4rem; }
+.monat th:last-child { width: 3rem; }
+.monat td { padding-block: .6rem; }
+.monat td.mehr { padding-inline: 0; }
+.monat button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.monat button.kuerzel { background: color-mix(in srgb, var(--f) 15%, var(--flaeche)); color: var(--f); font-size: .85rem; font-weight: 650; text-align: left; }
+.monat button.kuerzel.beantragt { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--f) 24%, var(--flaeche)) 0 4px, var(--flaeche) 4px 8px); }
+.monat button.kuerzel:hover { box-shadow: 0 0 0 2px var(--f); }
+.monat button.zeit { margin: -.2rem 0; padding: .2rem 0; border-radius: 6px; font-variant-numeric: inherit; cursor: text; }
+.monat button.zeit:hover, .monat .notiztext:hover { background: var(--akzent-zart); }
+.monat button.hand, .monat button.geaendert { color: var(--f); font-weight: 600; }
+.monat button.verweis { padding: 0; color: var(--akzent); font-weight: 600; text-decoration: underline; }
+.monat .marke { margin-top: .2rem; }
+.tageszeiten { display: flex; align-items: flex-end; gap: .35rem; }
+.zeiten:not(:has(li)) { display: none; }
+.tageszeiten .dazu { opacity: .45; }
+tr:hover .dazu, .dazu:focus-visible { opacity: 1; }
+.dazu { display: grid; place-items: center; flex: none; width: 1.9rem; height: 1.6rem; padding: 0; border-radius: 8px; color: var(--leise) !important; }
+.dazu .i { width: 1.1rem; height: 1.1rem; }
+.dazu:hover { background: var(--akzent-zart) !important; color: var(--akzent) !important; }
+.mehr .dazu { width: 2.5rem; height: 2.5rem; margin-left: auto; border-radius: 12px; }
+.mehr .dazu .i { width: 1.4rem; height: 1.4rem; }
+.notiztext { display: block; width: calc(100% + .5rem); min-height: 2rem; margin-left: -.5rem; padding: .25rem .5rem; border-radius: 8px; color: var(--leise) !important; font-size: .9rem !important; text-align: left; white-space: pre-line; overflow-wrap: anywhere; cursor: text !important; }
+.notiztext.geaendert { color: var(--f) !important; }
+.ohne-text .notiztext::before { content: "Bemerkung" / ""; opacity: 0; }
+.ohne-text .notiztext:is(:hover, :focus-visible)::before { opacity: .75; }
+
 .zeitfeld { position: relative; display: inline-block; margin: -.2rem calc(-.3rem - 1px); }
-.zeitfeld input { width: calc(5ch + .9rem); min-height: 0; height: calc(1lh + .4rem); padding: 0 .3rem; border-radius: 6px; font-variant-numeric: inherit; letter-spacing: inherit; }
-.zeitfeld input::-webkit-calendar-picker-indicator { display: none; }
-.zeitfeld input::-webkit-datetime-edit { padding: 0; }
-.zeitfeld [role=alert] { position: absolute; top: calc(100% + .35rem); left: 0; z-index: 4; width: max-content; max-width: min(19rem, 60vw); padding: .5rem .75rem; border-radius: 10px; background: var(--rot); color: var(--flaeche); font-size: .875rem; font-weight: 550; line-height: 1.4; white-space: normal; }
-@keyframes gespeichert { from { background: #5ff0ae99; } }
-.tagesband { width: 34%; }
+:is(.zeitfeld, .neu) input { width: calc(5ch + .9rem); min-height: 0; height: calc(1lh + .4rem); padding: 0 .3rem; border-radius: 6px; font-variant-numeric: inherit; }
+:is(.zeitfeld, .neu) input::-webkit-calendar-picker-indicator { display: none; }
+:is(.zeitfeld, .neu) input::-webkit-datetime-edit { padding: 0; }
+.werkzeug { display: inline-flex; align-items: center; gap: .25rem; }
+.zeitfeld .werkzeug { position: absolute; left: calc(100% + .5rem); top: 50%; z-index: 4; translate: 0 -50%; padding: .25rem; border: 1px solid var(--rand); border-radius: 12px; background: var(--flaeche); box-shadow: 0 8px 24px -8px #0007; }
+.werkzeug select { width: auto; min-height: 0; height: 2rem; padding: 0 .5rem; border-radius: 8px; font-size: .9rem; }
+.werkzeug button { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 8px; color: var(--rot); }
+.werkzeug button:hover { background: var(--rot-zart); }
+.werkzeug .i { width: 1.1rem; height: 1.1rem; }
+.zeiten .neu { flex-wrap: nowrap; gap: .15rem .3rem; }
+.neu .werkzeug select { width: 7.4rem; }
+.entfernt .spanne { opacity: .55; text-decoration: line-through; }
+.zeilenfehler { max-width: 22rem; margin-top: .4rem; padding: .45rem .7rem; border-radius: 10px; background: var(--rot-zart); color: var(--rot); font-size: .9rem; font-weight: 550; }
+.notizfeld { display: block; margin-left: -.5rem; }
+.notizfeld textarea { min-height: 2rem; padding: .25rem .5rem; border-radius: 8px; font-size: .9rem; field-sizing: content; resize: none; }
+.monat .gespeichert { animation: gespeichert 1.8s ease-out; }
+@keyframes gespeichert { from { background: #5ff0ae55; } }
+.legende .zeit { font-variant-numeric: tabular-nums; }
+
+@container (max-width: 60rem) {
+    .monat .tagesband { display: none; }
+    .monat th:nth-child(2) { width: 14rem; }
+    .zeiten .neu { flex-wrap: wrap; }
+}
+
+/* Schmal: jeder Tag als kleiner Block, die Bemerkung steht darunter */
+@container (max-width: 47rem) {
+    .monat thead { display: none; }
+    .monat tbody { display: block; }
+    .monat tr { display: grid; grid-template: auto 1fr / 5.1rem minmax(0, 1fr) auto 2.5rem; gap: 0 .5rem; align-items: start; padding: .6rem 0; border-bottom: 1px solid var(--rand); }
+    .monat tr:last-child { border-bottom: 0; }
+    .monat :is(th, td) { width: auto !important; padding: 0 !important; border: 0; }
+    .monat th { grid-row: 1 / 3; box-shadow: none !important; }
+    .monat .marke { padding-inline: .5rem; font-size: .78rem; white-space: normal; }
+    .monat td:nth-child(2) { grid-row: 1 / 3; }
+    .monat td:nth-child(5) { grid-column: 3; }
+    .monat td.mehr { grid-area: 1 / 4 / 3 / 5; margin-block: -.4rem; }
+    .monat td.notiz { grid-column: 2 / -1; }
+    .monat td.notiz.ohne-text { display: none; }
+    .tageszeiten > .dazu { display: none; }
+}
+
+/* Schwebt über dem unteren Rand, solange es etwas zu speichern gibt */
+.speicherleiste { position: sticky; bottom: 1.25rem; z-index: 5; justify-self: center; display: flex; align-items: center; gap: .6rem; padding: .6rem .6rem .6rem 1.25rem; border: 1px solid var(--rand); border-radius: 20px; background: var(--flaeche); box-shadow: 0 16px 48px -8px #000a; font-weight: 600; }
+.speicherleiste span { margin-right: .75rem; white-space: nowrap; }
+.speicherleiste input { width: 16rem; min-height: 2.25rem; padding-block: .25rem; font-weight: 400; }
+.toast { position: fixed; bottom: 1.5rem; left: 50%; z-index: 6; max-width: calc(100vw - 2rem); padding: .8rem 1.3rem; border-radius: 16px; background: var(--text); color: var(--grund); font-weight: 550; translate: -50% 0; visibility: hidden; opacity: 0; transition: opacity .2s, visibility .2s; }
+.toast.an { visibility: visible; opacity: 1; }
+
+/* Fenster an einer Tabellenzeile */
+.fenster { position: absolute; inset: auto; width: min(23rem, calc(100vw - 1.5rem)); max-height: min(34rem, calc(100dvh - 2rem)); margin: 0; padding: 1.1rem; border: 1px solid var(--rand); border-radius: 20px; background: var(--flaeche); color: var(--text); box-shadow: 0 16px 56px -8px #0009; overflow-y: auto; }
+.fenster h2 { margin-bottom: .8rem; font-size: .95rem; }
+.fenster h3:not(:first-child) { margin-top: .4rem; }
+.fenster .verlauf { padding: 0; }
+.menueliste { display: grid; margin: 0 -.4rem -.4rem; }
+.menueliste button { display: flex; align-items: center; gap: .75rem; padding: .6rem .7rem; border: 0; border-radius: 12px; background: none; color: inherit; font: inherit; font-weight: 550; text-align: left; cursor: pointer; }
+.menueliste button:hover { background: var(--flaeche-2); }
+.menueliste .i { color: var(--akzent); }
+
 .tagesband svg { display: block; width: 100%; height: 12px; }
 .tagesband .bahn { fill: var(--akzent-zart); }
 .tagesband .arbeit { fill: var(--akzent); }
 .tagesband .wege { fill: var(--balken); }
-.monat td { padding-block: .6rem; }
-.monat th a { color: inherit; text-decoration: none; }
-.monat th a:hover { color: var(--akzent); text-decoration: underline; }
 .monat .frei { background: var(--flaeche-2); }
 .monat .frei .tagesband .bahn { fill: var(--rand); }
 .monat .zukunft th { color: var(--leise); font-weight: 500; }
-.monat [aria-current] th { box-shadow: inset 4px 0 0 var(--akzent); }
-.monat [aria-current] th a { color: var(--akzent); }
+.monat [aria-current] th { box-shadow: inset 4px 0 0 var(--akzent); color: var(--akzent); }
 
 /* ---------- Kalender ---------- */
 .rollen { position: relative; overflow-x: auto; }
@@ -538,10 +606,6 @@ button.zeit.gespeichert { animation: gespeichert 1.6s ease-out; }
     .reiter a { flex: 1; justify-content: center; }
     .eintraege .aktionen { flex: 1 1 100%; justify-content: flex-start; flex-wrap: wrap; }
     .klappen details > :not(summary) { padding-left: 1.1rem; }
-    .zeile { grid-template-columns: 1fr 1fr 2.75rem; padding-bottom: .6rem; border-bottom: 1px solid var(--rand); }
-    .zeile select { grid-area: 2 / 1 / 3 / -1; }
-    .zeile.kopf { padding: 0; border: 0; }
-    .zeile.kopf span:last-child { display: none; }
     .monatskalender { gap: .2rem; }
     .monatskalender button { align-items: center; min-height: 4.1rem; padding: .2rem; border-radius: 10px; }
     .monatskalender .kuerzel { padding: 0; text-align: center; }
@@ -552,7 +616,13 @@ button.zeit.gespeichert { animation: gespeichert 1.6s ease-out; }
     .uhr { font-size: clamp(3.4rem, 17vw, 5rem); }
     .uhrkarte > div, .uhrkarte form, .knopf.gross { width: 100%; }
     .fortschritt { padding-top: .25rem; }
-    .tagesband { display: none; }
+    .zeitfeld .werkzeug { left: 0; top: calc(100% + .4rem); translate: 0 0; }
+    .fenster { position: fixed; inset: auto .75rem calc(5.5rem + env(safe-area-inset-bottom)) !important; width: auto; max-height: calc(100dvh - 8rem); border-radius: 24px; }
+    .fenster::backdrop { background: #06132073; }
+    .speicherleiste { flex-wrap: wrap; gap: .4rem; padding-left: 1rem; }
+    .speicherleiste input { order: -1; width: 100%; }
+    .speicherleiste span { margin-right: .3rem; }
+    .speicherleiste, .toast { bottom: calc(6rem + env(safe-area-inset-bottom)); }
     th, td { padding: .75rem .2rem; font-size: .925rem; }
     .ring { width: 10.5rem; }
     .ring .wert { font-size: 1.75rem; }
@@ -612,7 +682,7 @@ button.zeit.gespeichert { animation: gespeichert 1.6s ease-out; }
 
 @media print {
     :root { color-scheme: light; }
-    .menue, .leiste, .uebersicht, .blaettern, .knopf, .filter, .zurueck, .klappen, .auswahlleiste, .nicht-drucken { display: none !important; }
+    .menue, .leiste, .uebersicht, .blaettern, .knopf, .filter, .zurueck, .klappen, .auswahlleiste, .speicherleiste, .monat .dazu, .nicht-drucken { display: none !important; }
     .mit-menue { display: block; }
     main { padding: 0; }
     .karte { padding: 0; border: 0; box-shadow: none; }
